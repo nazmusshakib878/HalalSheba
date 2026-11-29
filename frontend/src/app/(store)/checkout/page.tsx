@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { formatTakaDecimals } from "@/data/catalog";
 import { CustomerOrder, useStore } from "@/context/StoreContext";
 import { SafeImage } from "@/components/SafeImage";
+import { UserIcon } from "@/components/Icons";
 
 // Manual bKash (Send Money) receiving number — the shop's confirmed bKash number (same as the hotline).
 const BKASH_RECEIVE_NUMBER = "01313-946402";
@@ -80,74 +81,6 @@ const DISTRICTS = [
   "Khagrachhari",
   "Other Districts",
 ];
-
-// District Thanas / Upazilas (all 64 districts; districts not listed fall back to a free-text field)
-const THANAS: Record<string, string[]> = {
-  Dhaka: ["Dhanmondi", "Gulshan", "Banani", "Mirpur", "Uttara", "Mohammadpur", "Badda", "Motijheel", "Rampura", "Khilgaon", "Jatrabari", "Mohakhali", "Tejgaon", "Old Dhaka"],
-  Satkhira: ["Satkhira Sadar", "Kalaroa", "Tala", "Debhata", "Kaliganj", "Assasuni", "Shyamnagar"],
-  Chattogram: ["Kotwali", "Panchlaish", "Halishahar", "Pahartali", "Bakalia", "Double Mooring", "Hathazari", "Sitakunda"],
-  Khulna: ["Khulna Sadar", "Sonadanga", "Khalishpur", "Daulatpur", "Khan Jahan Ali", "Rupsha", "Dumuria"],
-  Gazipur: ["Gazipur Sadar", "Tongi", "Kaliakair", "Kapasia", "Sreepur", "Kaliganj"],
-  Narayanganj: ["Narayanganj Sadar", "Araihazar", "Bandar", "Rupganj", "Sonargaon"],
-  Rajshahi: ["Boalia", "Paba", "Bagha", "Bagmara", "Charghat", "Durgapur", "Godagari", "Mohanpur", "Puthia", "Tanore"],
-  Sylhet: ["Sylhet Sadar", "Balaganj", "Beanibazar", "Bishwanath", "Companiganj", "Dakshin Surma", "Fenchuganj", "Golapganj", "Gowainghat", "Jaintiapur", "Kanaighat", "Osmaninagar", "Zakiganj"],
-  Barishal: ["Barishal Sadar", "Agailjhara", "Babuganj", "Bakerganj", "Banaripara", "Gournadi", "Hizla", "Mehendiganj", "Muladi", "Wazirpur"],
-  Rangpur: ["Rangpur Sadar", "Badarganj", "Gangachara", "Kaunia", "Mithapukur", "Pirgachha", "Pirganj", "Taraganj"],
-  Mymensingh: ["Mymensingh Sadar", "Bhaluka", "Dhobaura", "Fulbaria", "Gaffargaon", "Gauripur", "Haluaghat", "Ishwarganj", "Muktagachha", "Nandail", "Phulpur", "Tarakanda", "Trishal"],
-  Cumilla: ["Cumilla Sadar", "Cumilla Sadar Dakshin", "Barura", "Brahmanpara", "Burichang", "Chandina", "Chauddagram", "Daudkandi", "Debidwar", "Homna", "Laksam", "Lalmai", "Meghna", "Monoharganj", "Muradnagar", "Nangalkot", "Titas"],
-  Bogura: ["Bogura Sadar", "Adamdighi", "Dhunat", "Dupchanchia", "Gabtali", "Kahaloo", "Nandigram", "Sariakandi", "Shajahanpur", "Sherpur", "Shibganj", "Sonatala"],
-  Jessore: ["Jessore Sadar", "Abhaynagar", "Bagherpara", "Chaugachha", "Jhikargachha", "Keshabpur", "Manirampur", "Sharsha"],
-  Kushtia: ["Kushtia Sadar", "Bheramara", "Daulatpur", "Khoksa", "Kumarkhali", "Mirpur"],
-  Faridpur: ["Faridpur Sadar", "Alfadanga", "Bhanga", "Boalmari", "Charbhadrasan", "Madhukhali", "Nagarkanda", "Sadarpur", "Saltha"],
-  Pabna: ["Pabna Sadar", "Atgharia", "Bera", "Bhangura", "Chatmohar", "Faridpur", "Ishwardi", "Santhia", "Sujanagar"],
-  Tangail: ["Tangail Sadar", "Basail", "Bhuapur", "Delduar", "Dhanbari", "Ghatail", "Gopalpur", "Kalihati", "Madhupur", "Mirzapur", "Nagarpur", "Sakhipur"],
-  "Cox's Bazar": ["Cox's Bazar Sadar", "Chakaria", "Eidgaon", "Kutubdia", "Maheshkhali", "Pekua", "Ramu", "Teknaf", "Ukhia"],
-  Feni: ["Feni Sadar", "Chhagalnaiya", "Daganbhuiyan", "Fulgazi", "Parshuram", "Sonagazi"],
-  Noakhali: ["Noakhali Sadar", "Begumganj", "Chatkhil", "Companiganj", "Hatiya", "Kabirhat", "Senbagh", "Sonaimuri", "Subarnachar"],
-  Brahmanbaria: ["Brahmanbaria Sadar", "Akhaura", "Ashuganj", "Bancharampur", "Bijoynagar", "Kasba", "Nabinagar", "Nasirnagar", "Sarail"],
-  Dinajpur: ["Dinajpur Sadar", "Birampur", "Birganj", "Birol", "Bochaganj", "Chirirbandar", "Ghoraghat", "Hakimpur", "Kaharole", "Khansama", "Nawabganj", "Parbatipur", "Phulbari"],
-  Jamalpur: ["Jamalpur Sadar", "Bakshiganj", "Dewanganj", "Islampur", "Madarganj", "Melandaha", "Sarishabari"],
-  Sirajganj: ["Sirajganj Sadar", "Belkuchi", "Chauhali", "Kamarkhanda", "Kazipur", "Raiganj", "Shahjadpur", "Tarash", "Ullahpara"],
-  Naogaon: ["Naogaon Sadar", "Atrai", "Badalgachhi", "Dhamoirhat", "Manda", "Mohadevpur", "Niamatpur", "Patnitala", "Porsha", "Raninagar", "Sapahar"],
-  Manikganj: ["Manikganj Sadar", "Daulatpur", "Ghior", "Harirampur", "Saturia", "Shivalaya", "Singair"],
-  Munshiganj: ["Munshiganj Sadar", "Gazaria", "Lohajang", "Sirajdikhan", "Sreenagar", "Tongibari"],
-  Narsingdi: ["Narsingdi Sadar", "Belabo", "Monohardi", "Palash", "Raipura", "Shibpur"],
-  Bagerhat: ["Bagerhat Sadar", "Chitalmari", "Fakirhat", "Kachua", "Mollahat", "Mongla", "Morrelganj", "Rampal", "Sarankhola"],
-  Chuadanga: ["Chuadanga Sadar", "Alamdanga", "Damurhuda", "Jibannagar"],
-  Jhenaidah: ["Jhenaidah Sadar", "Harinakunda", "Kaliganj", "Kotchandpur", "Maheshpur", "Shailkupa"],
-  Magura: ["Magura Sadar", "Mohammadpur", "Shalikha", "Sreepur"],
-  Meherpur: ["Meherpur Sadar", "Gangni", "Mujibnagar"],
-  Narail: ["Narail Sadar", "Kalia", "Lohagara"],
-  Barguna: ["Barguna Sadar", "Amtali", "Bamna", "Betagi", "Patharghata", "Taltali"],
-  Bhola: ["Bhola Sadar", "Borhanuddin", "Char Fasson", "Daulatkhan", "Lalmohan", "Manpura", "Tazumuddin"],
-  Patuakhali: ["Patuakhali Sadar", "Bauphal", "Dashmina", "Dumki", "Galachipa", "Kalapara", "Mirzaganj", "Rangabali"],
-  Pirojpur: ["Pirojpur Sadar", "Bhandaria", "Kawkhali", "Mathbaria", "Nazirpur", "Nesarabad", "Zianagar"],
-  Jhalokati: ["Jhalokati Sadar", "Kathalia", "Nalchity", "Rajapur"],
-  Chandpur: ["Chandpur Sadar", "Faridganj", "Haimchar", "Hajiganj", "Kachua", "Matlab Dakshin", "Matlab Uttar", "Shahrasti"],
-  Lakshmipur: ["Lakshmipur Sadar", "Kamalnagar", "Raipur", "Ramganj", "Ramgati"],
-  Habiganj: ["Habiganj Sadar", "Ajmiriganj", "Bahubal", "Baniachang", "Chunarughat", "Lakhai", "Madhabpur", "Nabiganj", "Shayestaganj"],
-  Moulvibazar: ["Moulvibazar Sadar", "Barlekha", "Juri", "Kamalganj", "Kulaura", "Rajnagar", "Sreemangal"],
-  Sunamganj: ["Sunamganj Sadar", "Bishwambharpur", "Chhatak", "Derai", "Dharampasha", "Dowarabazar", "Jagannathpur", "Jamalganj", "Shalla", "Tahirpur", "Dirai"],
-  Netrokona: ["Netrokona Sadar", "Atpara", "Barhatta", "Durgapur", "Kalmakanda", "Kendua", "Khaliajuri", "Madan", "Mohanganj", "Purbadhala"],
-  Sherpur: ["Sherpur Sadar", "Jhenaigati", "Nakla", "Nalitabari", "Sreebardi"],
-  Kishoreganj: ["Kishoreganj Sadar", "Austagram", "Bajitpur", "Bhairab", "Hossainpur", "Itna", "Karimganj", "Katiadi", "Kuliarchar", "Mithamoin", "Nikli", "Pakundia", "Tarail"],
-  Gopalganj: ["Gopalganj Sadar", "Kashiani", "Kotalipara", "Muksudpur", "Tungipara"],
-  Madaripur: ["Madaripur Sadar", "Dasar", "Kalkini", "Rajoir", "Shibchar"],
-  Shariatpur: ["Shariatpur Sadar", "Bhedarganj", "Damudya", "Gosairhat", "Naria", "Zajira"],
-  Rajbari: ["Rajbari Sadar", "Baliakandi", "Goalandaghat", "Kalukhali", "Pangsha"],
-  Natore: ["Natore Sadar", "Bagatipara", "Baraigram", "Gurudaspur", "Lalpur", "Naldanga", "Singra"],
-  Chapainawabganj: ["Chapainawabganj Sadar", "Bholahat", "Gomastapur", "Nachole", "Shibganj"],
-  Joypurhat: ["Joypurhat Sadar", "Akkelpur", "Kalai", "Khetlal", "Panchbibi"],
-  Gaibandha: ["Gaibandha Sadar", "Fulchhari", "Gobindaganj", "Palashbari", "Sadullapur", "Saghata", "Sundarganj"],
-  Kurigram: ["Kurigram Sadar", "Bhurungamari", "Char Rajibpur", "Chilmari", "Nageshwari", "Phulbari", "Rajarhat", "Roumari", "Ulipur"],
-  Lalmonirhat: ["Lalmonirhat Sadar", "Aditmari", "Hatibandha", "Kaliganj", "Patgram"],
-  Nilphamari: ["Nilphamari Sadar", "Dimla", "Domar", "Jaldhaka", "Kishoreganj", "Saidpur"],
-  Panchagarh: ["Panchagarh Sadar", "Atwari", "Boda", "Debiganj", "Tetulia"],
-  Thakurgaon: ["Thakurgaon Sadar", "Baliadangi", "Haripur", "Pirganj", "Ranisankail"],
-  Rangamati: ["Rangamati Sadar", "Baghaichhari", "Barkal", "Belaichhari", "Juraichhari", "Kaptai", "Kawkhali", "Langadu", "Naniarchar", "Rajasthali"],
-  Bandarban: ["Bandarban Sadar", "Alikadam", "Lama", "Naikhongchhari", "Rowangchhari", "Ruma", "Thanchi"],
-  Khagrachhari: ["Khagrachhari Sadar", "Dighinala", "Guimara", "Laxmichhari", "Mahalchhari", "Manikchhari", "Matiranga", "Panchhari", "Ramgarh"],
-};
 
 function TrashIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -242,11 +175,15 @@ function CheckoutInner() {
   // Form State
   const [customerName, setCustomerName] = useState(user?.name || "");
   const [phone, setPhone] = useState(user?.phone || "");
-  const [email, setEmail] = useState(user?.email || "");
   const [address, setAddress] = useState(user?.address || "");
-  const [district, setDistrict] = useState("Dhaka");
-  const [thana, setThana] = useState("");
+  const [district, setDistrict] = useState("");
   const [note, setNote] = useState("");
+  // "Order For" (reference design): Self, or Someone Else with recipient
+  // name + phone. Recipient details are folded into the order note so the
+  // owner sees them in admin without a backend change.
+  const [orderFor, setOrderFor] = useState<"self" | "someone-else">("self");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   // Payment plan (reference design): Full Pay / 50% Pay via manual bKash, or
   // Cash on Delivery. Full and half both pay through bKash (Send Money +
   // TrxID) — there is no SSLCommerz/card gateway on this store.
@@ -277,7 +214,7 @@ function CheckoutInner() {
   const delivery = settings.delivery || {};
   const districtFees = (delivery.districts || {}) as Record<string,number>;
   const defaultFee=Number(districtFees[district]??(district==='Dhaka'?delivery.dhaka??0:delivery.outside??0))/100;
-  const deliveryCost=quote?quote.delivery_charge/100:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
+  const deliveryCost=quote?quote.delivery_charge/100:!district?0:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
   const discount=quote?quote.discount/100:0;
   const total=quote?quote.total/100:subtotal+deliveryCost;
   // Amount to pay right now, and what stays due on delivery.
@@ -287,6 +224,7 @@ function CheckoutInner() {
   React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district]);
   const handleApplyCoupon=async(e:React.FormEvent)=>{
     e.preventDefault();
+    if (!district) { showToast("অনুগ্রহ করে প্রথমে আপনার জেলা সিলেক্ট করুন", "info"); return; }
     try {const result=await api<{discount:number;delivery_charge:number;total:number}>('quote',{method:'POST',body:JSON.stringify({idempotency_key:crypto.randomUUID(),name:customerName||'Guest',phone:phone||'01000000000',address:address||'Checkout estimate',district,payment_method:'cod',coupon:couponCode.trim().toUpperCase(),items:checkoutItems.map(i=>({variant_id:i.variantId || i.productId,quantity:i.quantity}))})});setQuote(result);setAppliedPromo(couponCode.trim().toUpperCase());showToast('Coupon applied.');}catch(e){setQuote(null);setAppliedPromo(null);showToast((e as Error).message,'error');}
   };
   const handleItemQtyChange = (productId: number, newQty: number) => {
@@ -340,6 +278,26 @@ function CheckoutInner() {
       return;
     }
 
+    if (!district) {
+      showToast("অনুগ্রহ করে আপনার জেলা সিলেক্ট করুন", "info");
+      return;
+    }
+    let recipientLine = "";
+    if (orderFor === "someone-else") {
+      const rName = recipientName.trim();
+      if (rName.length < 2) {
+        showToast("অনুগ্রহ করে প্রাপকের সঠিক নাম লিখুন", "error");
+        return;
+      }
+      const rClean = recipientPhone.trim().replace(/[\s-]/g, "");
+      const rMatch = rClean.match(bdPhoneRegex);
+      if (!rMatch) {
+        showToast("অনুগ্রহ করে প্রাপকের সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন", "info");
+        return;
+      }
+      recipientLine = `Order for: ${rName} (${rMatch[1]})`;
+    }
+
     const trimmedAddress = address.trim();
     if (trimmedAddress.length < 8 || /^(asdf|test|dsadv|demo|xyz|none|na|dhaka)$/i.test(trimmedAddress)) {
       showToast("কুরিয়ারে ডেলিভারির জন্য সম্পূর্ণ ঠিকানা লিখুন (যেমন: বাড়ি/রোড/এলাকা/গ্রাম/থানা)", "error");
@@ -363,8 +321,8 @@ function CheckoutInner() {
       phone: validPhone,
       area,
       district,
-      address: `${address.trim()}${thana ? ", " + thana : ""}, ${district}`,
-      note: note.trim() || undefined,
+      address: `${address.trim()}, ${district}`,
+      note: [recipientLine, note.trim()].filter(Boolean).join(" — ") || undefined,
       coupon: appliedPromo || undefined,
       paymentMethod,
       advanceAmount: paymentMethod === "bkash" ? payNow : 0,
@@ -502,8 +460,6 @@ function CheckoutInner() {
     );
   }
 
-  const availableThanas = THANAS[district] || [];
-
   return (
     <div className="mx-auto max-w-[1240px] px-3 sm:px-6 py-6 font-sans">
       {/* Centered Title & Breadcrumb */}
@@ -614,122 +570,138 @@ function CheckoutInner() {
             </div>
           </div>
 
-          {/* 2. Shipping Address */}
+          {/* 2. Customer Information — reference design (Premium Fruit BD):
+              Order For / Name / Phone, District / Full Address, Order Notes.
+              No separate thana or email field: the Full Address placeholder
+              asks for house / building / upazila, as in the reference. */}
           <div className="space-y-3 pt-2">
             <h2 className="text-[15px] font-bold text-gray-800 flex items-center gap-2">
-              <span className="text-[#f48721] font-black text-lg">|</span>
-              <span>Shipping Address</span>
+              <UserIcon className="h-5 w-5 text-[#157347]" />
+              <span>Customer Information</span>
             </h2>
 
-            <div className="rounded-lg border border-gray-200 bg-white p-4 sm:p-5 space-y-3.5 shadow-2xs">
-              {/* Row 1: Name and Phone with Bangladesh Prefix */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <label className="block text-xs font-medium text-gray-700">গ্রাহকের নাম<input
-                  type="text"
-                  required
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  aria-label="Customer name" placeholder="আপনার নিজের নাম লিখুন *"
-                  className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#f48721] transition-colors"
-                /></label>
-
-                <div>
-                  <div className="relative flex items-center rounded-md border border-gray-300 bg-white focus-within:border-[#f48721] transition-colors">
-                    <div className="flex items-center gap-1 px-3 border-r border-gray-200 text-xs font-semibold text-gray-600 shrink-0 select-none bg-gray-50/80 h-full rounded-l-md">
-                      <span>🇧🇩</span>
-                      <span>88</span>
-                    </div>
-                    <input
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="017******** (১১ ডিজিটের মোবাইল নম্বর) *"
-                      className="w-full px-3 py-2.5 text-sm outline-none bg-transparent"
-                    />
-                  </div>
-                  <p className="text-[11.5px] text-[#065f46] font-medium mt-1 flex items-center gap-1">
-                    <span>📞</span>
-                    <span>অর্ডার কনফার্মেশনের জন্য এই নম্বরে সরাসরি কল করা হবে (বাধ্যতামূলক)।</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Row 2: Email (Optional) */}
-              <div>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="example@gmail.com (Optional)"
-                  className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#f48721] transition-colors"
-                />
-              </div>
-
-              {/* Row 3: Street Address */}
-              <div>
-                <input
-                  type="text"
-                  required
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  aria-label="Full delivery address" placeholder="বাসার নং, রোড, এলাকা, থানা, জেলা ও পোস্টকোড লিখুন *"
-                  className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#f48721] transition-colors"
-                />
-              </div>
-
-              {/* Row 4: Select District & Select Thana */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="relative">
-                  <select
-                    value={district}
-                    onChange={(e) => {
-                      setDistrict(e.target.value);
-                      setThana("");
-                    }}
-                    className="w-full appearance-none rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-700 outline-none focus:border-[#f48721] transition-colors cursor-pointer"
-                  >
-                    {DISTRICTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d} (Delivery {formatTakaDecimals(Number(districtFees[d] ?? (d === "Dhaka" ? delivery.dhaka ?? 0 : delivery.outside ?? 0)) / 100)})
-                      </option>
-                    ))}
-                  </select>
-                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
-                    ▼
-                  </span>
-                </div>
-
-                <div className="relative">
-                  {availableThanas.length > 0 ? (
+            <div className="rounded-[10px] border border-gray-200 bg-white p-4 sm:p-5 space-y-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+              {/* Row 1: Order For / Name / Phone */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <label className="block">
+                  <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Order For <span className="text-red-500">*</span></span>
+                  <div className="relative">
                     <select
-                      value={thana}
-                      onChange={(e) => setThana(e.target.value)}
-                      className="w-full appearance-none rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-700 outline-none focus:border-[#f48721] transition-colors cursor-pointer"
+                      value={orderFor}
+                      onChange={(e) => setOrderFor(e.target.value as "self" | "someone-else")}
+                      className="w-full appearance-none rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-700 outline-none focus:border-[#157347] transition-colors cursor-pointer"
                     >
-                      <option value="">Select Thana (Optional)</option>
-                      {availableThanas.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
+                      <option value="self">Self</option>
+                      <option value="someone-else">Someone Else</option>
                     </select>
-                  ) : (
-                    <input
-                      type="text"
-                      value={thana}
-                      onChange={(e) => setThana(e.target.value)}
-                      placeholder="Select Thana / Area (Optional)"
-                      className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#f48721]"
-                    />
-                  )}
-                  {availableThanas.length > 0 && (
                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
                       ▼
                     </span>
-                  )}
-                </div>
+                  </div>
+                </label>
+
+                <label className="block">
+                  <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Name <span className="text-red-500">*</span></span>
+                  <input
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    aria-label="Customer name"
+                    placeholder="Your name"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#157347] transition-colors"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Phone <span className="text-red-500">*</span></span>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    aria-label="Customer phone"
+                    placeholder="01XXXXXXXXX"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#157347] transition-colors"
+                  />
+                </label>
               </div>
+
+              {/* Recipient (only when ordering for someone else) */}
+              {orderFor === "someone-else" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <label className="block">
+                    <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Recipient Name <span className="text-red-500">*</span></span>
+                    <input
+                      type="text"
+                      required
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                      placeholder="Recipient name"
+                      className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#157347] transition-colors"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Recipient Phone <span className="text-red-500">*</span></span>
+                    <input
+                      type="tel"
+                      required
+                      value={recipientPhone}
+                      onChange={(e) => setRecipientPhone(e.target.value)}
+                      placeholder="01XXXXXXXXX"
+                      className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#157347] transition-colors"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {/* Row 2: District / Full Address */}
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3.5">
+                <label className="block sm:col-span-2">
+                  <span className="block text-[13px] font-medium text-gray-800 mb-1.5">District <span className="text-red-500">*</span></span>
+                  <div className="relative">
+                    <select
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      className="w-full appearance-none rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-700 outline-none focus:border-[#157347] transition-colors cursor-pointer"
+                    >
+                      <option value="" disabled>— Select District —</option>
+                      {DISTRICTS.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">
+                      ▼
+                    </span>
+                  </div>
+                </label>
+
+                <label className="block sm:col-span-3">
+                  <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Full Address <span className="text-red-500">*</span></span>
+                  <input
+                    type="text"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    aria-label="Full delivery address"
+                    placeholder="House / Building / Upazila"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#157347] transition-colors"
+                  />
+                </label>
+              </div>
+
+              {/* Row 3: Order Notes */}
+              <label className="block">
+                <span className="block text-[13px] font-medium text-gray-800 mb-1.5">Order Notes (optional)</span>
+                <textarea
+                  rows={3}
+                  maxLength={50}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Any special instructions..."
+                  className="w-full rounded-md border border-gray-300 bg-white p-3 text-sm outline-none focus:border-[#157347] transition-colors resize-y"
+                />
+              </label>
             </div>
           </div>
 
@@ -970,7 +942,7 @@ function CheckoutInner() {
             </div>
             <div className="flex items-center justify-between text-gray-700">
               <span>Delivery cost</span>
-              <span className="font-medium text-gray-900">{formatTakaDecimals(deliveryCost)} BDT</span>
+              <span className="font-medium text-gray-900">{district ? `${formatTakaDecimals(deliveryCost)} BDT` : "Select district first"}</span>
             </div>
             {discount > 0 && (
               <div className="flex items-center justify-between text-emerald-700 font-semibold">
@@ -984,26 +956,7 @@ function CheckoutInner() {
             </div>
           </div>
 
-          {/* 4. Special Notes (Optional) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                <span className="text-[#f48721] font-bold">|</span>
-                <span>Special notes (Optional)</span>
-              </h3>
-              <span className="text-[11px] text-gray-400">{note.length} / 50 characters</span>
-            </div>
-            <textarea
-              rows={3}
-              maxLength={50}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Call before delivery"
-              className="w-full rounded-md border border-gray-300 bg-white p-3 text-xs sm:text-sm outline-none focus:border-[#f48721] transition-colors resize-none"
-            />
-          </div>
-
-          {/* 5. Terms & Policy Checkbox */}
+          {/* 4. Terms & Policy Checkbox */}
           <div className="flex items-start gap-2 pt-1">
             <input
               type="checkbox"
@@ -1029,7 +982,7 @@ function CheckoutInner() {
             </label>
           </div>
 
-          {/* 6. Big Full-Width PLACE ORDER Button (reference design: green, shows the amount to pay now; for COD it shows the order total) */}
+          {/* 5. Big Full-Width PLACE ORDER Button (reference design: green, shows the amount to pay now; for COD it shows the order total) */}
           <button
             type="submit"
             disabled={submitting}
