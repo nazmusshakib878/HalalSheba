@@ -28,16 +28,16 @@ export function BrandCarousel() {
 
   return (
     <section className="mx-auto max-w-[1320px] px-3 sm:px-6 pb-11">
-      <div className="flex items-center justify-between mb-6 border-b border-slate-200 pb-3">
+      <div className="flex items-center justify-between mb-6 border-b border-[#e7dfca] pb-3">
         <div className="relative">
-          <h2 className="text-[20px] sm:text-[23px] font-black text-slate-800 tracking-tight">
+          <h2 className="text-[20px] sm:text-[23px] font-black text-[#173e31] tracking-tight">
             Our Brands
           </h2>
-          <span className="absolute left-0 -bottom-[13px] h-[3px] w-16 bg-[#065f46] rounded-full" />
+          <span className="absolute left-0 -bottom-[13px] h-[3px] w-16 bg-[#b89550] rounded-full" />
         </div>
         <Link
           href="/all-brands"
-          className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wide text-[#065f46] hover:text-[#d97706] transition-colors"
+          className="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wide text-[#174b39] hover:text-[#a76c2c] transition-colors"
         >
           <span>SEE ALL</span>
           <span aria-hidden="true">→</span>
@@ -69,12 +69,13 @@ export function BrandCarousel() {
               >
                 <Link
                   href={`/brand/${encodeURIComponent(brand.slug)}`}
-                  className="group rounded-[10px] bg-white border border-[#ebebeb] p-6 h-[138px] flex items-center justify-center transition-all hover:border-[#f48721]/50 hover:shadow-[0_6px_18px_rgba(0,0,0,0.06)]"
+                  className="group relative rounded-[16px] bg-gradient-to-br from-[#f8fbf7] via-white to-[#f3f6f0] border border-[#d9e4d8] p-6 h-[148px] flex items-center justify-center shadow-[0_4px_14px_rgba(23,62,49,0.06)] transition-all hover:-translate-y-1 hover:border-[#c3a45e] hover:shadow-[0_12px_26px_rgba(23,62,49,0.12)]"
                 >
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-[5px] rounded-[12px] border border-[#d7b56d]/35" />
                   <SafeImage
                     src={brand.image}
                     alt={brand.name}
-                    className="max-h-[82px] w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+                    className="relative z-10 max-h-[96px] w-auto object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.16)] transition-transform duration-300 group-hover:scale-105"
                   />
                 </Link>
               </div>
@@ -102,8 +103,8 @@ export function BrandCarousel() {
             aria-label={`Brands slide ${idx + 1}`}
             className={`h-2.5 w-2.5 rounded-full transition-colors cursor-pointer ${
               idx === safeIndex
-                ? "bg-[#f48721]"
-                : "border border-[#f48721] bg-transparent hover:bg-[#f48721]/30"
+                ? "bg-[#174b39]"
+                : "border border-[#b89550] bg-transparent hover:bg-[#b89550]/30"
             }`}
           />
         ))}

@@ -84,7 +84,7 @@ export function Header() {
   return (
     <>
       {/* Top Announcement Bar */}
-      <div className="bg-[#032e23] text-emerald-100 text-[11px] sm:text-[12.5px] py-1.5 px-3 sm:px-6 border-b border-emerald-900/60 relative z-[61] overflow-hidden">
+      <div className="bg-[#123f32] text-emerald-50 text-[11px] sm:text-[12.5px] py-1.5 px-3 sm:px-6 border-b border-[#d7b56d]/50 relative z-[61] overflow-hidden">
         <div className="mx-auto max-w-[1320px] flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 truncate">
             <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
@@ -115,8 +115,8 @@ export function Header() {
       </div>
 
       {/* Header Middle (White Bar) */}
-      <header className="bg-white border-b border-[#eeeeee] relative z-[60]">
-        <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-[64px] sm:h-[74px] md:h-[82px] flex items-center justify-between gap-2 sm:gap-3 md:gap-6">
+      <header className="bg-[#fffdf8] border-b-2 border-[#d7b56d] shadow-[0_4px_16px_rgba(18,63,50,0.08)] relative z-[60]">
+        <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-[72px] sm:h-[80px] md:h-[88px] flex items-center justify-between gap-2 sm:gap-3 md:gap-6">
           {/* Mobile menu trigger + Logo */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
@@ -128,8 +128,9 @@ export function Header() {
               <MenuLinesIcon className="h-6 w-6" />
             </button>
 
-            <Link href="/" className="flex items-center shrink-0">
-              <BrandLogoSvg className="h-8 sm:h-11 md:h-13 w-auto" />
+            <Link href="/" aria-label="Halal Sheba home" className="group relative flex h-[62px] w-[82px] sm:h-[70px] sm:w-[96px] md:h-[76px] md:w-[104px] items-center justify-center overflow-hidden rounded-[18px] border border-[#b89550] bg-gradient-to-br from-[#174b3b] via-[#0b3027] to-[#071f1b] p-2 shadow-[0_5px_14px_rgba(7,31,27,0.32),inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white/70 shrink-0 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(7,31,27,0.35)]">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-[14px] border border-[#d7b56d]/45" />
+              <BrandLogoSvg className="relative z-10 h-11 sm:h-[58px] md:h-[66px] w-auto drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
             </Link>
           </div>
 

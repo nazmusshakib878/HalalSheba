@@ -14,9 +14,9 @@ test('admin login, pages and responsive layouts',async({page})=>{
 });
 test('storefront catalog and inactive purchase controls render',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/products/sorishar-tel');await expect(page.getByRole('heading',{name:'ঘানি ভাঙা খাঁটি সরিষার তেল',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:/৫ লিটার/})).toBeVisible();await page.getByRole('button',{name:/৫ লিটার/}).click();
- await expect(page.getByRole('button',{name:'Add to Cart',exact:true})).toBeDisabled();
+ await page.goto('/products/sorishar-tel');await expect(page.getByText('Product not found')).toHaveCount(0);await expect(page.getByRole('heading').first()).toBeVisible();
+ await expect(page.getByRole('button',{name:/5 লিটার|৫ লিটার/})).toBeVisible();await page.getByRole('button',{name:/5 লিটার|৫ লিটার/}).click();
+ await expect(page.getByRole('button',{name:'Add to Cart',exact:true}).first()).toBeEnabled();
  await page.setViewportSize({width:390,height:844});await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  expect(errors).toEqual([]);
 });

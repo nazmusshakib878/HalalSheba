@@ -27,7 +27,7 @@ export default function ProductDetailPage() {
   const base=PRODUCTS.find(p=>p.slug===(params?.slug==='sorishar-tel-5-liter'?'sorishar-tel':params?.slug));
   if(!base) notFound();
   const selected=base.variants?.[variantIndex] || base.variants?.[0];
-  const product={...base,variantId:selected?.id,price:selected?.price??base.price,regularPrice:selected?.regularPrice,weight:selected?.name??base.weight,image:selected?.image||base.image,inStock:true};
+  const product={...base,variantId:selected?.id,price:selected?.price??base.price,regularPrice:selected?.regularPrice,weight:selected?.name??base.weight,image:selected?.image||base.image,inStock:selected ? selected.available > 0 : base.inStock};
 
   const images =
     product.gallery && product.gallery.length > 0
@@ -284,9 +284,9 @@ export default function ProductDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               <button
                 type="button"
-                
+                disabled={!product.inStock}
                 onClick={() => addToCart(product, quantity, true)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#065f46] bg-white py-3.5 px-5 text-[15px] font-bold text-[#065f46] hover:bg-emerald-50 transition-all shadow-xs cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#065f46] bg-white py-3.5 px-5 text-[15px] font-bold text-[#065f46] hover:bg-emerald-50 transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CartIcon className="h-5 w-5 text-[#065f46]" />
                 <span>Add to Cart</span>
@@ -294,12 +294,13 @@ export default function ProductDetailPage() {
 
               <button
                 type="button"
+                disabled={!product.inStock}
                 onClick={() =>
                   router.push(
                     `/checkout?buyNow=${encodeURIComponent(product.slug)}&variant=${selected?.id}&qty=${quantity}`
                   )
                 }
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#f48721] hover:bg-[#ea580c] py-3.5 px-5 text-[16px] font-bold text-white shadow-md hover:shadow-lg transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#f48721] hover:bg-[#ea580c] py-3.5 px-5 text-[16px] font-bold text-white shadow-md hover:shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span>Buy Now</span>
               </button>

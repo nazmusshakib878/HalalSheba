@@ -20,19 +20,20 @@ export default function AllBrandsPage() {
           <Link
             key={brand.id}
             href={`/brand/${encodeURIComponent(brand.slug)}`}
-            className="group rounded-xl bg-white border border-gray-200 p-6 flex flex-col items-center text-center hover:border-[#f48721] hover:shadow-md transition-all"
+            className="group relative rounded-2xl bg-gradient-to-br from-[#f8fbf7] via-white to-[#f3f6f0] border border-[#d9e4d8] p-6 flex flex-col items-center text-center shadow-[0_4px_14px_rgba(23,62,49,0.06)] hover:-translate-y-1 hover:border-[#c3a45e] hover:shadow-[0_12px_26px_rgba(23,62,49,0.12)] transition-all"
           >
+            <span aria-hidden="true" className="pointer-events-none absolute inset-[5px] rounded-[12px] border border-[#d7b56d]/35" />
             <div className="h-24 flex items-center justify-center mb-3">
               <SafeImage
                 src={brand.image}
                 alt={brand.name}
-                className="max-h-20 w-auto object-contain group-hover:scale-105 transition-transform"
+                className="relative z-10 max-h-20 w-auto object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.16)] group-hover:scale-105 transition-transform"
               />
             </div>
-            <h2 className="font-bold text-[#222831] group-hover:text-[#f48721]">
+            <h2 className="relative z-10 font-bold text-[#173e31] group-hover:text-[#a76c2c]">
               {brand.name}
             </h2>
-            <p className="text-xs text-gray-500 mt-1">{brand.tagline}</p>
+            <p className="relative z-10 text-xs text-gray-500 mt-1">{brand.tagline}</p>
           </Link>
         ))}
       </div>

@@ -16,8 +16,9 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 pb-10">
           {/* Column 1: Brand Info & Contact */}
           <div className="lg:col-span-4 space-y-4 pr-0 lg:pr-6">
-            <Link href="/" className="inline-block">
-              <BrandLogoSvg />
+            <Link href="/" aria-label="Halal Sheba home" className="group relative inline-flex h-[104px] w-[144px] items-center justify-center overflow-hidden rounded-[22px] border border-[#b89550] bg-gradient-to-br from-[#174b3b] via-[#0b3027] to-[#071f1b] p-3 shadow-[0_8px_20px_rgba(7,31,27,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white transition duration-200 hover:-translate-y-0.5">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-[4px] rounded-[18px] border border-[#d7b56d]/45" />
+              <BrandLogoSvg className="relative z-10 h-20 w-auto drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
             </Link>
 
             <p className="text-[14px] leading-relaxed text-[#555555]">
