@@ -3,13 +3,11 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {useCatalog} from '@/context/CatalogContext';
-import { SITE_ASSETS } from "@/data/catalog";
 import { BrandLogoSvg, MailIcon, PhoneIcon, TrackPinIcon } from "@/components/Icons";
 
 export function Footer() {
   const {settings}=useCatalog();
   const [logoError, setLogoError] = useState(false);
-  const [payImgError, setPayImgError] = useState(false);
 
   return (
     <footer className="bg-white border-t border-gray-200 pt-12 pb-6 text-[#4b5563]">
@@ -236,7 +234,8 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Bottom Copyright + Pay With Row */}
+        {/* Bottom Copyright Row — no "Pay With" badges: the store accepts
+            bKash (manual) and Cash on Delivery only, no cards/SSLCommerz. */}
         <div className="border-t border-gray-200 pt-5 flex flex-col lg:flex-row items-center justify-between gap-4">
           <div className="text-[13px] sm:text-[13.5px] text-[#6b7280] text-center lg:text-left flex flex-wrap items-center justify-center lg:justify-start gap-2">
             <span>Copyright &copy; 2026 Halal Sheba (হালাল সেবা). All rights reserved.</span>
@@ -244,35 +243,6 @@ export function Footer() {
             <Link href="/admin/login" className="text-gray-400 hover:text-emerald-700 transition-colors text-xs">
               Admin Portal
             </Link>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-end gap-2 sm:gap-3 max-w-full">
-            <span className="text-xs sm:text-sm font-semibold text-[#222831] shrink-0">
-              Pay With
-            </span>
-            {payImgError ? (
-              <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold text-[#222831]">
-                {["VISA", "Mastercard", "AMEX", "bKash", "Nagad", "Rocket", "SSLCOMMERZ"].map(
-                  (label) => (
-                    <span
-                      key={label}
-                      className="rounded border border-gray-200 bg-white px-2.5 py-1 shadow-2xs"
-                    >
-                      {label}
-                    </span>
-                  )
-                )}
-              </div>
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={SITE_ASSETS.paymentGateway}
-                alt="Pay With VISA, Mastercard, American Express, bKash, Nagad, Rocket, SSLCOMMERZ"
-                referrerPolicy="no-referrer"
-                onError={() => setPayImgError(true)}
-                className="max-h-[32px] sm:max-h-[40px] max-w-full object-contain"
-              />
-            )}
           </div>
         </div>
       </div>
