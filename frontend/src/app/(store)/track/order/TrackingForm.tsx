@@ -43,6 +43,7 @@ interface TrackedOrder {
   total: number;
   payment_method: string;
   payment_status: string;
+  advance_amount?: number | null;
   address: string;
   district: string;
   created_at: string;
@@ -461,6 +462,18 @@ export function TrackingForm() {
                         <span>ছাড় (Discount):</span>
                         <span>-৳{(currentOrder.discount / 100).toLocaleString("en-IN")}</span>
                       </div>
+                    )}
+                    {(currentOrder.advance_amount ?? 0) > 0 && (currentOrder.advance_amount ?? 0) < currentOrder.total && (
+                      <>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">অগ্রিম পেমেন্ট (bKash):</span>
+                          <span className="font-medium">৳{((currentOrder.advance_amount ?? 0) / 100).toLocaleString("en-IN")}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">ডেলিভারিতে বাকি:</span>
+                          <span className="font-medium">৳{((currentOrder.total - (currentOrder.advance_amount ?? 0)) / 100).toLocaleString("en-IN")}</span>
+                        </div>
+                      </>
                     )}
                     <div className="pt-2 border-t border-gray-200 flex justify-between font-bold text-base text-[#222831]">
                       <span>সর্বমোট প্রদেয়:</span>

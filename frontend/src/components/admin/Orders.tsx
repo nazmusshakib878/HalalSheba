@@ -244,6 +244,11 @@ export function Orders() {
                         বিকাশ • TrxID: {o.bkash_trxid || '—'}
                       </div>
                     )}
+                    {(o.advance_amount ?? 0) > 0 && (o.advance_amount ?? 0) < o.total && (
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#15803d', marginTop: 4 }}>
+                        অগ্রিম ৳{((o.advance_amount ?? 0) / 100).toLocaleString('en-IN')} • বাকি ৳{((o.total - (o.advance_amount ?? 0)) / 100).toLocaleString('en-IN')}
+                      </div>
+                    )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                       <a
                         href={`tel:${o.phone}`}
@@ -323,6 +328,11 @@ export function Orders() {
                       {o.payment_method === 'bkash' && (
                         <div style={{ marginTop: 4, fontSize: 11, color: '#be185d', fontWeight: 700 }}>
                           বিকাশ • TrxID: {o.bkash_trxid || '—'}
+                        </div>
+                      )}
+                      {(o.advance_amount ?? 0) > 0 && (o.advance_amount ?? 0) < o.total && (
+                        <div style={{ marginTop: 4, fontSize: 11, color: '#15803d', fontWeight: 700 }}>
+                          অগ্রিম ৳{((o.advance_amount ?? 0) / 100).toLocaleString('en-IN')} • বাকি ৳{((o.total - (o.advance_amount ?? 0)) / 100).toLocaleString('en-IN')}
                         </div>
                       )}
                       {isUnconfirmed && (
@@ -627,6 +637,18 @@ export function OrderDetail({ id }: { id: string }) {
                       <th>bKash TrxID:</th>
                       <td><strong>{o.bkash_trxid || '—'}</strong></td>
                     </tr>
+                    {(o.advance_amount ?? 0) > 0 && (o.advance_amount ?? 0) < o.total && (
+                      <>
+                        <tr>
+                          <th>অগ্রিম পেমেন্ট (bKash):</th>
+                          <td>৳{((o.advance_amount ?? 0) / 100).toLocaleString('en-IN')}</td>
+                        </tr>
+                        <tr>
+                          <th>ডেলিভারিতে বাকি:</th>
+                          <td><strong>৳{((o.total - (o.advance_amount ?? 0)) / 100).toLocaleString('en-IN')}</strong></td>
+                        </tr>
+                      </>
+                    )}
                   </>
                 )}
                 <tr>

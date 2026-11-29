@@ -36,6 +36,9 @@ export interface CustomerOrder {
   paymentMethod: "cod" | "bkash" | "nagad" | "sslcommerz";
   bkashSenderNumber?: string;
   bkashTrxId?: string;
+  // Amount already paid in advance via bKash (taka). 0 for COD; equals total
+  // for a full bKash payment, half the total for a 50% Pay order.
+  advanceAmount?: number;
   items: CartItem[];
   subtotal: number;
   deliveryCharge: number;
@@ -284,14 +287,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let key=sessionStorage.getItem('checkout-request-key');
     if(!key){key=crypto.randomUUID();sessionStorage.setItem('checkout-request-key',key);}
     try {
-      const result=await api<{reference:string;subtotal:number;discount:number;delivery_charge:number;total:number;created_at:string}>('orders',{method:'POST',body:JSON.stringify({
+      const result=await api<{reference:string;subtotal:number;discount:number;delivery_charge:number;total:number;advance_amount?:number;created_at:string}>('orders',{method:'POST',body:JSON.stringify({
         idempotency_key:key,name:orderData.customerName,phone:orderData.phone,address:orderData.address,
         district:orderData.district || (orderData.area==='inside-dhaka'?'Dhaka':orderData.address.split(',').at(-1)?.trim()||'Outside Dhaka'),
-        source:'web',payment_method:orderData.paymentMethod,bkash_sender_number:orderData.bkashSenderNumber,bkash_trxid:orderData.bkashTrxId,note:orderData.note,coupon:orderData.coupon,items:orderData.items.map(i=>({variant_id:i.variantId || i.productId,quantity:i.quantity}))
+        source:'web',payment_method:orderData.paymentMethod,bkash_sender_number:orderData.bkashSenderNumber,bkash_trxid:orderData.bkashTrxId,advance_amount:Math.round((orderData.advanceAmount ?? 0)*100),note:orderData.note,coupon:orderData.coupon,items:orderData.items.map(i=>({variant_id:i.variantId || i.productId,quantity:i.quantity}))
       })});
       sessionStorage.removeItem('checkout-request-key');
       sessionStorage.removeItem('checkout-request-data');
-      const order:CustomerOrder={...orderData,orderId:result.reference,status:'Order Placed',subtotal:result.subtotal/100,discount:result.discount/100,deliveryCharge:result.delivery_charge/100,total:result.total/100,createdAt:result.created_at};
+      const order:CustomerOrder={...orderData,orderId:result.reference,status:'Order Placed',subtotal:result.subtotal/100,discount:result.discount/100,deliveryCharge:result.delivery_charge/100,total:result.total/100,advanceAmount:(result.advance_amount ?? 0)/100,createdAt:result.created_at};
       setOrders(prev=>[order,...prev]);return order;
     } catch (err) {
       throw err;

@@ -178,6 +178,14 @@ function CardPaymentIcon({ className = "h-6 w-6" }: { className?: string }) {
   );
 }
 
+function BagIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+    </svg>
+  );
+}
+
 // Real bKash bird icon — Arcticons "Bkash" by Donnnno (CC BY-SA 4.0), drawn on a
 // 48x48 grid. Rendered in bKash pink so it reads as the brand mark at small sizes.
 // (The previous hand-drawn pink blob did not look like the bKash logo.)
@@ -239,7 +247,15 @@ function CheckoutInner() {
   const [district, setDistrict] = useState("Dhaka");
   const [thana, setThana] = useState("");
   const [note, setNote] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"cod" | "online" | "bkash">("cod");
+  // Payment plan (reference design): Full Pay / 50% Pay via manual bKash, or
+  // Cash on Delivery. Full and half both pay through bKash (Send Money +
+  // TrxID) — there is no SSLCommerz/card gateway on this store.
+  const [payPlan, setPayPlan] = useState<"full" | "half" | "cod">("full");
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "bkash">("bkash");
+  const selectPlan = (plan: "full" | "half" | "cod") => {
+    setPayPlan(plan);
+    setPaymentMethod(plan === "cod" ? "cod" : "bkash");
+  };
 
   // Manual bKash (Send Money) fields
   const [bkashSenderNumber, setBkashSenderNumber] = useState("");
@@ -264,6 +280,10 @@ function CheckoutInner() {
   const deliveryCost=quote?quote.delivery_charge/100:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
   const discount=quote?quote.discount/100:0;
   const total=quote?quote.total/100:subtotal+deliveryCost;
+  // Amount to pay right now, and what stays due on delivery.
+  const halfAmount = Math.round(total / 2);
+  const payNow = payPlan === "full" ? total : payPlan === "half" ? halfAmount : 0;
+  const dueOnDelivery = total - payNow;
   React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district]);
   const handleApplyCoupon=async(e:React.FormEvent)=>{
     e.preventDefault();
@@ -346,7 +366,8 @@ function CheckoutInner() {
       address: `${address.trim()}${thana ? ", " + thana : ""}, ${district}`,
       note: note.trim() || undefined,
       coupon: appliedPromo || undefined,
-      paymentMethod: paymentMethod === "online" ? "sslcommerz" : paymentMethod,
+      paymentMethod,
+      advanceAmount: paymentMethod === "bkash" ? payNow : 0,
       bkashSenderNumber: paymentMethod === "bkash" ? bkashSenderNumber.trim() || undefined : undefined,
       bkashTrxId: paymentMethod === "bkash" ? bkashTrxId.trim() : undefined,
       items: checkoutItems,
@@ -413,10 +434,26 @@ function CheckoutInner() {
                 </span>
               </div>
             )}
+            {(completedOrder.advanceAmount ?? 0) > 0 && (completedOrder.advanceAmount ?? 0) < completedOrder.total && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Advance Paid (bKash):</span>
+                  <span className="font-semibold text-[#222831]">
+                    {formatTakaDecimals(completedOrder.advanceAmount!)} BDT
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Due on Delivery:</span>
+                  <span className="font-semibold text-[#222831]">
+                    {formatTakaDecimals(completedOrder.total - (completedOrder.advanceAmount ?? 0))} BDT
+                  </span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between border-t border-gray-200 pt-1.5">
-              <span className="text-gray-500">Total Payable:</span>
+              <span className="text-gray-500">{(completedOrder.advanceAmount ?? 0) > 0 && (completedOrder.advanceAmount ?? 0) < completedOrder.total ? "Due on Delivery:" : "Total Payable:"}</span>
               <span className="font-bold text-[#f48721]">
-                {formatTakaDecimals(completedOrder.total)} BDT
+                {formatTakaDecimals((completedOrder.advanceAmount ?? 0) > 0 && (completedOrder.advanceAmount ?? 0) < completedOrder.total ? completedOrder.total - (completedOrder.advanceAmount ?? 0) : completedOrder.total)} BDT
               </span>
             </div>
           </div>
@@ -715,97 +752,145 @@ function CheckoutInner() {
 
         {/* Right Column (col-span-5): Payment Method, Coupon, Price Breakdown, Notes, Place Order */}
         <div className="lg:col-span-5 space-y-5">
-          {/* 1. Payment Method Card */}
+          {/* 1. Payment Options — reference design (Premium Fruit BD):
+              Full Pay / 50% Pay / Cash on Delivery cards, Pay With strip,
+              current payment amount bar, and the manual bKash panel.
+              No SSLCommerz/card gateway exists on this store, so the Pay With
+              strip shows only bKash + Cash on Delivery. */}
           <div className="space-y-3">
             <h2 className="text-[15px] font-bold text-gray-800 flex items-center gap-2">
-              <span className="text-[#f48721] font-black text-lg">|</span>
-              <span>Payment method</span>
+              <span className="text-[#157347] font-black text-lg">|</span>
+              <span>Payment Options</span>
             </h2>
 
             <div className="rounded-lg border border-gray-200 bg-white p-4 sm:p-5 space-y-3 shadow-2xs">
-              {/* Payment Option Tabs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* Option 1: Cash On Delivery */}
+              {/* Plan cards: Full Pay / 50% Pay / Cash On Delivery */}
+              <div className="grid grid-cols-3 gap-2">
+                {/* Full Pay */}
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod("cod")}
-                  className={`flex items-center justify-between p-3 rounded-lg border text-left transition-all cursor-pointer ${
-                    paymentMethod === "cod"
-                      ? "border-[#f48721] bg-[#fffaf5] shadow-xs ring-1 ring-[#f48721]"
+                  onClick={() => selectPlan("full")}
+                  className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
+                    payPlan === "full"
+                      ? "border-[#157347] bg-[#f0f9f3] shadow-xs ring-1 ring-[#157347]"
                       : "border-gray-200 hover:border-gray-300 bg-white"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-8 w-8 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                      <CashIcon className="h-5 w-5" />
-                    </div>
-                    <span className="text-xs sm:text-[13px] font-bold text-gray-800">
-                      Cash On Delivery
-                    </span>
-                  </div>
-                  {paymentMethod === "cod" && (
-                    <span className="h-4 w-4 rounded-full bg-[#f48721] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                      ✓
-                    </span>
-                  )}
+                  <span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${payPlan === "full" ? "border-[#157347]" : "border-gray-300"}`}>
+                    {payPlan === "full" && <span className="h-2 w-2 rounded-full bg-[#157347]" />}
+                  </span>
+                  <span className="mt-2 flex h-8 w-8 items-center justify-center rounded-md bg-emerald-50 text-[#157347]">
+                    <CardPaymentIcon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-1.5 block text-[12px] sm:text-[13px] font-bold text-gray-800">Full Pay</span>
+                  <span className="block text-[11px] sm:text-xs font-semibold text-gray-500">{formatTakaDecimals(total)}</span>
                 </button>
 
-                {/* Option 2: Online Payment */}
+                {/* 50% Pay */}
                 <button
                   type="button"
-                  disabled title="Currently unavailable"
-                  className={`flex items-center justify-between p-3 rounded-lg border text-left transition-all cursor-pointer ${
-                    paymentMethod === "online"
-                      ? "border-[#f48721] bg-[#fffaf5] shadow-xs ring-1 ring-[#f48721]"
+                  onClick={() => selectPlan("half")}
+                  className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
+                    payPlan === "half"
+                      ? "border-[#157347] bg-[#f0f9f3] shadow-xs ring-1 ring-[#157347]"
                       : "border-gray-200 hover:border-gray-300 bg-white"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-8 w-8 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                      <CardPaymentIcon className="h-5 w-5" />
-                    </div>
-                    <span className="text-xs sm:text-[13px] font-bold text-gray-800">
-                      Online Payment (Unavailable)
-                    </span>
-                  </div>
-                  {paymentMethod === "online" && (
-                    <span className="h-4 w-4 rounded-full bg-[#f48721] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                      ✓
-                    </span>
-                  )}
+                  <span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${payPlan === "half" ? "border-[#157347]" : "border-gray-300"}`}>
+                    {payPlan === "half" && <span className="h-2 w-2 rounded-full bg-[#157347]" />}
+                  </span>
+                  <span className="mt-2 flex h-8 w-8 items-center justify-center rounded-md bg-amber-50 text-[13px] font-black text-amber-600">
+                    50%
+                  </span>
+                  <span className="mt-1.5 block text-[12px] sm:text-[13px] font-bold text-gray-800">50% Pay</span>
+                  <span className="block text-[11px] sm:text-xs font-semibold text-gray-500">{formatTakaDecimals(halfAmount)}</span>
+                </button>
+
+                {/* Cash On Delivery */}
+                <button
+                  type="button"
+                  onClick={() => selectPlan("cod")}
+                  className={`rounded-lg border p-3 text-left transition-all cursor-pointer ${
+                    payPlan === "cod"
+                      ? "border-[#157347] bg-[#f0f9f3] shadow-xs ring-1 ring-[#157347]"
+                      : "border-gray-200 hover:border-gray-300 bg-white"
+                  }`}
+                >
+                  <span className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${payPlan === "cod" ? "border-[#157347]" : "border-gray-300"}`}>
+                    {payPlan === "cod" && <span className="h-2 w-2 rounded-full bg-[#157347]" />}
+                  </span>
+                  <span className="mt-2 flex h-8 w-8 items-center justify-center rounded-md bg-amber-50 text-amber-600">
+                    <CashIcon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-1.5 block text-[12px] sm:text-[13px] font-bold text-gray-800">Cash On Delivery</span>
+                  <span className="block text-[11px] sm:text-xs font-semibold text-gray-500">Pay at door</span>
                 </button>
               </div>
 
-              {/* Option 3: bKash (full width or row below) */}
-              <button
-                type="button"
-                onClick={() => setPaymentMethod("bkash")}
-                className={`w-full flex items-center justify-between p-3 rounded-lg border text-left transition-all cursor-pointer ${
-                  paymentMethod === "bkash"
-                    ? "border-[#f48721] bg-[#fffaf5] shadow-xs ring-1 ring-[#f48721]"
-                    : "border-gray-200 hover:border-gray-300 bg-white"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-md bg-pink-50 flex items-center justify-center shrink-0 p-1">
-                    <BkashIcon className="h-6 w-6" />
-                  </div>
-                  <span className="text-xs sm:text-[13px] font-bold text-gray-800">
-                    bKash
-                  </span>
-                </div>
-                {paymentMethod === "bkash" && (
-                  <span className="h-4 w-4 rounded-full bg-[#f48721] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                    ✓
-                  </span>
-                )}
-              </button>
+              {/* COD availability note */}
+              <p className="flex items-start gap-1.5 rounded-md border border-amber-100 bg-amber-50/60 px-3 py-2 text-[12px] leading-relaxed text-gray-600">
+                <span className="text-amber-500">ⓘ</span>
+                <span><strong className="text-gray-700">Cash on Delivery</strong> is available for all products and districts.</span>
+              </p>
 
-              {/* Manual bKash (Send Money) details — shown when bKash is selected */}
+              {/* Pay With strip — only the methods this store actually accepts */}
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-gray-100 bg-gray-50/70 px-3 py-2.5">
+                <span className="text-xs font-semibold text-gray-500">Pay With</span>
+                <span className="flex items-center gap-1.5 rounded-md border border-pink-200 bg-white px-2.5 py-1.5">
+                  <BkashIcon className="h-5 w-5" />
+                  <span className="text-xs font-bold text-[#e2136e]">bKash</span>
+                </span>
+                <span className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-700">
+                  <CashIcon className="h-4 w-4 text-amber-600" />
+                  Cash on Delivery
+                </span>
+              </div>
+
+              {/* Current payment amount + progress bar */}
+              <div className="rounded-lg bg-[#eef7f0] px-3.5 py-3">
+                <div className="flex items-center justify-between text-[13px]">
+                  <span className="text-gray-600">Your current payment amount</span>
+                  <span className="font-bold text-gray-900">{formatTakaDecimals(payNow)}</span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+                  <div
+                    className="h-full rounded-full bg-[#157347] transition-all"
+                    style={{ width: `${total > 0 ? Math.round((payNow / total) * 100) : 0}%` }}
+                  />
+                </div>
+                {payPlan === "half" && (
+                  <p className="mt-2 text-[11.5px] text-gray-500">বাকি {formatTakaDecimals(dueOnDelivery)} ডেলিভারির সময় দিতে হবে।</p>
+                )}
+                {payPlan === "cod" && (
+                  <p className="mt-2 text-[11.5px] text-gray-500">এখন কিছু দিতে হবে না — সম্পূর্ণ টাকা ডেলিভারির সময় দিতে হবে।</p>
+                )}
+              </div>
+
+              {/* Yellow notice — wording depends on the selected plan */}
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-[12.5px] leading-relaxed text-gray-700">
+                {payPlan === "half" ? (
+                  <p><strong>Minimum 50% advance payment required to confirm the order.</strong></p>
+                ) : payPlan === "full" ? (
+                  <p><strong>Full payment via bKash</strong> — TrxID দিয়ে পেমেন্ট যাচাই করে অর্ডার কনফার্ম করা হবে।</p>
+                ) : (
+                  <p><strong>Cash on Delivery</strong> — কোনো অগ্রিম পেমেন্ট লাগবে না, ডেলিভারির সময় সম্পূর্ণ টাকা দিতে হবে।</p>
+                )}
+                <p className="mt-1 text-gray-600">
+                  পেমেন্ট বা অর্ডার সংক্রান্ত হেল্পের জন্য ইনবক্স করুন{" "}
+                  <a href="https://wa.me/8801313946402" target="_blank" rel="noreferrer" className="font-semibold text-[#157347] underline underline-offset-2">
+                    এখানে
+                  </a>
+                </p>
+              </div>
+
+              {/* Manual bKash (Send Money) details — shown for Full / 50% Pay */}
               {paymentMethod === "bkash" && (
                 <div className="rounded-lg border border-pink-200 bg-pink-50/60 p-4 space-y-3">
                   <p className="text-[13px] text-gray-800 leading-relaxed">
-                    নিচের bKash নম্বরে <strong>Send Money</strong> করুন, তারপর আপনার Transaction ID (TrxID) এখানে লিখুন।
+                    নিচের bKash নম্বরে <strong>{formatTakaDecimals(payNow)} Send Money</strong> করুন, তারপর আপনার Transaction ID (TrxID) এখানে লিখুন।
+                    {payPlan === "half" && (
+                      <> বাকি {formatTakaDecimals(dueOnDelivery)} ডেলিভারির সময় দিতে হবে।</>
+                    )}
                   </p>
                   <div className="flex items-center justify-between gap-2 rounded-md bg-white border border-pink-200 px-3 py-2.5">
                     <span className="text-xs text-gray-500">bKash নম্বর (Send Money)</span>
@@ -944,13 +1029,14 @@ function CheckoutInner() {
             </label>
           </div>
 
-          {/* 6. Big Full-Width PLACE ORDER Button */}
+          {/* 6. Big Full-Width PLACE ORDER Button (reference design: green, shows the amount to pay now; for COD it shows the order total) */}
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-md bg-[#f48721] hover:bg-[#df7412] py-3.5 px-6 text-sm sm:text-base font-bold text-white shadow-md hover:shadow-lg transition-all tracking-wider uppercase cursor-pointer"
+            className="w-full rounded-md bg-[#157347] hover:bg-[#0f5c36] py-3.5 px-6 text-sm sm:text-base font-bold text-white shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2"
           >
-            PLACE ORDER
+            <BagIcon className="h-5 w-5" />
+            Place Order {formatTakaDecimals(payPlan === "cod" ? total : payNow)}
           </button>
         </div>
       </form>

@@ -125,6 +125,7 @@ class OrderService {
                 'payment_method' => $d['payment_method'] ?? 'cod',
                 'bkash_sender_number' => $d['bkash_sender_number'] ?? null,
                 'bkash_trxid' => $d['bkash_trxid'] ?? null,
+                'advance_amount' => min((int)($d['advance_amount'] ?? 0), $total),
                 'source' => $d['source'] ?? 'web',
                 'address' => $d['address'],
                 'district' => $d['district'] ?? 'Dhaka',
