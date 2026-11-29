@@ -32,6 +32,11 @@ export interface CustomerOrder {
   address: string;
   district?: string;
   note?: string;
+  // Who the order is for (reference design): "self", or "someone-else"
+  // with a recipient name + phone. Stored as proper order columns.
+  orderFor?: "self" | "someone-else";
+  recipientName?: string;
+  recipientPhone?: string;
   coupon?: string;
   paymentMethod: "cod" | "bkash" | "nagad" | "sslcommerz";
   bkashSenderNumber?: string;
@@ -290,6 +295,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const result=await api<{reference:string;subtotal:number;discount:number;delivery_charge:number;total:number;advance_amount?:number;created_at:string}>('orders',{method:'POST',body:JSON.stringify({
         idempotency_key:key,name:orderData.customerName,phone:orderData.phone,address:orderData.address,
         district:orderData.district || (orderData.area==='inside-dhaka'?'Dhaka':orderData.address.split(',').at(-1)?.trim()||'Outside Dhaka'),
+        order_for:orderData.orderFor ?? 'self',recipient_name:orderData.recipientName,recipient_phone:orderData.recipientPhone,
         source:'web',payment_method:orderData.paymentMethod,bkash_sender_number:orderData.bkashSenderNumber,bkash_trxid:orderData.bkashTrxId,advance_amount:Math.round((orderData.advanceAmount ?? 0)*100),note:orderData.note,coupon:orderData.coupon,items:orderData.items.map(i=>({variant_id:i.variantId || i.productId,quantity:i.quantity}))
       })});
       sessionStorage.removeItem('checkout-request-key');

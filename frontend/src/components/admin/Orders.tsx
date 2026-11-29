@@ -627,6 +627,12 @@ export function OrderDetail({ id }: { id: string }) {
                   <th>পেমেন্ট মেথড:</th>
                   <td>{o.payment_method === 'bkash' ? 'বিকাশ (Send Money)' : 'ক্যাশ অন ডেলিভারি (COD)'}</td>
                 </tr>
+                {o.order_for === 'someone-else' && (
+                  <tr>
+                    <th>অর্ডারটি যার জন্য:</th>
+                    <td><strong>{o.recipient_name || '—'} ({o.recipient_phone || '—'})</strong></td>
+                  </tr>
+                )}
                 {o.payment_method === 'bkash' && (
                   <>
                     <tr>

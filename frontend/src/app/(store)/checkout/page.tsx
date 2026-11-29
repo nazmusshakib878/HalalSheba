@@ -282,7 +282,6 @@ function CheckoutInner() {
       showToast("অনুগ্রহ করে আপনার জেলা সিলেক্ট করুন", "info");
       return;
     }
-    let recipientLine = "";
     if (orderFor === "someone-else") {
       const rName = recipientName.trim();
       if (rName.length < 2) {
@@ -295,7 +294,6 @@ function CheckoutInner() {
         showToast("অনুগ্রহ করে প্রাপকের সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন", "info");
         return;
       }
-      recipientLine = `Order for: ${rName} (${rMatch[1]})`;
     }
 
     const trimmedAddress = address.trim();
@@ -322,7 +320,10 @@ function CheckoutInner() {
       area,
       district,
       address: `${address.trim()}, ${district}`,
-      note: [recipientLine, note.trim()].filter(Boolean).join(" — ") || undefined,
+      note: note.trim() || undefined,
+      orderFor,
+      recipientName: orderFor === "someone-else" ? recipientName.trim() : undefined,
+      recipientPhone: orderFor === "someone-else" ? recipientPhone.trim() : undefined,
       coupon: appliedPromo || undefined,
       paymentMethod,
       advanceAmount: paymentMethod === "bkash" ? payNow : 0,

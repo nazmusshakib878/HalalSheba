@@ -44,6 +44,9 @@ interface TrackedOrder {
   payment_method: string;
   payment_status: string;
   advance_amount?: number | null;
+  order_for?: string | null;
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
   address: string;
   district: string;
   created_at: string;
@@ -432,6 +435,14 @@ export function TrackingForm() {
                       <span className="text-gray-400 font-medium">জেলা:</span>{" "}
                       <span className="font-medium text-emerald-800">{currentOrder.district}</span>
                     </p>
+                    {currentOrder.order_for === "someone-else" && (
+                      <p>
+                        <span className="text-gray-400 font-medium">অর্ডারটি যার জন্য:</span>{" "}
+                        <span className="font-semibold text-gray-900">
+                          {currentOrder.recipient_name || "—"} ({currentOrder.recipient_phone || "—"})
+                        </span>
+                      </p>
+                    )}
                     <div className="pt-2 border-t border-gray-200 text-xs">
                       <span className="text-gray-500">কুরিয়ার স্ট্যাটাস:</span>{" "}
                       <span className="font-semibold text-gray-800">
