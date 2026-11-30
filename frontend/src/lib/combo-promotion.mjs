@@ -21,6 +21,7 @@ export function buildComboOfferPayload(form) {
     image: form.image || null,
     active: Boolean(form.active),
     featured: Boolean(form.featured),
+    free_delivery: Boolean(form.freeDelivery),
     items: form.items.map((item) => ({ variant_id: Number(item.variant_id), quantity: Number(item.quantity) })),
   };
 }

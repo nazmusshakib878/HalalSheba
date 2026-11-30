@@ -145,6 +145,26 @@ class ComboOfferTest extends TestCase {
         $this->assertDatabaseHas('order_items',['variant_id'=>$ghee,'quantity'=>2,'combo_offer_id'=>$comboId]);
     }
 
+    public function test_combo_can_waive_delivery_without_discounting_the_items(): void {
+        [$honey,$ghee] = $this->variants();
+        DB::table('settings')->insert(['key'=>'delivery','value'=>json_encode(['dhaka'=>5000,'outside'=>10000])]);
+        $this->actingAs(User::factory()->create());
+        $payload = ['name'=>'Honey & Ghee Free Delivery','price'=>130000,'active'=>true,'featured'=>false,'free_delivery'=>true,'items'=>[
+            ['variant_id'=>$honey,'quantity'=>1],['variant_id'=>$ghee,'quantity'=>2],
+        ]];
+        $saved = $this->postJson('/api/admin/combo-offers',$payload)->assertCreated()
+            ->assertJsonPath('free_delivery',true);
+        $comboId = $saved->json('id');
+        $this->getJson('/api/combo-offers')->assertOk()
+            ->assertJsonPath('0.freeDelivery',true)
+            ->assertJsonPath('0.price',1300)
+            ->assertJsonPath('0.regularPrice',1300);
+
+        $this->postJson('/api/quote',$this->comboOrder($comboId))->assertOk()
+            ->assertJsonPath('combo_discount',0)->assertJsonPath('discount',0)
+            ->assertJsonPath('delivery_charge',0)->assertJsonPath('total',130000);
+    }
+
     public function test_combo_quote_rejects_disabled_offer_insufficient_stock_and_price_that_is_no_longer_discounted(): void {
         [$honey,$ghee] = $this->variants();
         $comboId = $this->combo($honey,$ghee);

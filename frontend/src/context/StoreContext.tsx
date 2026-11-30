@@ -21,6 +21,7 @@ export interface CartItem {
   price: number;
   regularPrice?: number;
   freeDelivery?: boolean;
+  freeDeliveryMinQuantity?: number;
   image: string;
   weight?: string;
   quantity: number;
@@ -156,7 +157,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (item.comboOfferId) {
           const offer = comboOffers.find((entry) => entry.id === item.comboOfferId);
           if (!offer) return item;
-          const freeDelivery = offer.items.some((entry) => entry.freeDelivery);
+          const freeDelivery = Boolean(offer.freeDelivery) || offer.items.some((entry) => (entry.freeDeliveryMinQuantity ?? 0) > 0 && entry.quantity * item.quantity >= (entry.freeDeliveryMinQuantity ?? 0));
           if (offer.price === item.price && offer.regularPrice === item.regularPrice && offer.name === item.name && offer.image === item.image && freeDelivery === Boolean(item.freeDelivery)) return item;
           changed = true;
           return { ...item, price: offer.price, regularPrice: offer.regularPrice, name: offer.name, image: offer.image, freeDelivery };
@@ -169,13 +170,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const newName = product.name;
         const newWeight = variant?.name || product.weight || item.weight;
         const newImage = variant?.image || product.image || item.image;
-        const newFreeDelivery = Boolean(variant?.freeDelivery ?? product.freeDelivery);
+        const newFreeDeliveryMinQuantity = Number(variant?.freeDeliveryMinQuantity ?? product.freeDeliveryMinQuantity ?? ((variant?.freeDelivery ?? product.freeDelivery) ? 1 : 0));
+        const newFreeDelivery = newFreeDeliveryMinQuantity > 0 && item.quantity >= newFreeDeliveryMinQuantity;
         if (
           newPrice !== item.price ||
           newRegularPrice !== item.regularPrice ||
           newName !== item.name ||
           newWeight !== item.weight ||
           newImage !== item.image ||
+          newFreeDeliveryMinQuantity !== Number(item.freeDeliveryMinQuantity ?? 0) ||
           newFreeDelivery !== Boolean(item.freeDelivery)
         ) {
           changed = true;
@@ -186,6 +189,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             name: newName,
             weight: newWeight,
             image: newImage,
+            freeDeliveryMinQuantity: newFreeDeliveryMinQuantity,
             freeDelivery: newFreeDelivery,
           };
         }
@@ -222,11 +226,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           regularPrice: product.regularPrice,
           image: product.image,
           freeDelivery: product.freeDelivery,
+          freeDeliveryMinQuantity: product.freeDeliveryMinQuantity,
           available: 100,
         };
 
       const variantId = variant.id || product.id;
       const variantPrice = variant.price || product.price;
+      const freeDeliveryMinQuantity = Number(variant.freeDeliveryMinQuantity ?? product.freeDeliveryMinQuantity ?? ((variant.freeDelivery ?? product.freeDelivery) ? 1 : 0));
 
       setCart((prev) => {
         const existing = prev.find(
@@ -235,7 +241,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           return prev.map((item) =>
             (item.variantId || item.productId) === (variantId || product.id)
-              ? { ...item, quantity: item.quantity + quantity }
+              ? { ...item, quantity: item.quantity + quantity, freeDeliveryMinQuantity, freeDelivery: freeDeliveryMinQuantity > 0 && item.quantity + quantity >= freeDeliveryMinQuantity }
               : item
           );
         }
@@ -248,7 +254,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             name: product.name,
             price: variantPrice,
             regularPrice: product.regularPrice,
-            freeDelivery: Boolean(variant.freeDelivery ?? product.freeDelivery),
+            freeDelivery: freeDeliveryMinQuantity > 0 && quantity >= freeDeliveryMinQuantity,
+            freeDeliveryMinQuantity,
             image: variant.image || product.image,
             weight: variant.name || product.weight || "Standard",
             quantity,
@@ -265,9 +272,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!offer.inStock) { showToast('This combo is currently out of stock.', 'error'); return; }
     if (quantity < 1) return;
     const id = -offer.id;
+    const qualifiesForFreeDelivery = (comboQuantity: number) => Boolean(offer.freeDelivery) || offer.items.some((item) => (item.freeDeliveryMinQuantity ?? 0) > 0 && item.quantity * comboQuantity >= (item.freeDeliveryMinQuantity ?? 0));
     setCart((prev) => {
       const existing = prev.find((item) => item.comboOfferId === offer.id);
-      if (existing) return prev.map((item) => item.comboOfferId === offer.id ? { ...item, quantity: item.quantity + quantity } : item);
+      if (existing) return prev.map((item) => item.comboOfferId === offer.id ? { ...item, quantity: item.quantity + quantity, freeDelivery: qualifiesForFreeDelivery(item.quantity + quantity) } : item);
       return [...prev, {
         productId: id,
         comboOfferId: offer.id,
@@ -275,7 +283,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: offer.name,
         price: offer.price,
         regularPrice: offer.regularPrice,
-        freeDelivery: offer.items.some((item) => item.freeDelivery),
+        freeDelivery: qualifiesForFreeDelivery(quantity),
         image: offer.image,
         weight: `${offer.items.length} products`,
         quantity,
@@ -297,12 +305,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCart((prev) => prev.filter((item) => (item.variantId || item.productId) !== id));
       return;
     }
-    setCart((prev) =>
-      prev.map((item) =>
-        cartLineId(item) === id ? { ...item, quantity } : item
-      )
-    );
-  }, [cart, showToast]);
+    setCart((prev) => prev.map((entry) => {
+      if (cartLineId(entry) !== id) return entry;
+      if (entry.comboOfferId) {
+        const offer = comboOffers.find((candidate) => candidate.id === entry.comboOfferId);
+        const freeDelivery = offer ? Boolean(offer.freeDelivery) || offer.items.some((component) => (component.freeDeliveryMinQuantity ?? 0) > 0 && component.quantity * quantity >= (component.freeDeliveryMinQuantity ?? 0)) : entry.freeDelivery;
+        return { ...entry, quantity, freeDelivery };
+      }
+      const threshold = Number(entry.freeDeliveryMinQuantity ?? 0);
+      return { ...entry, quantity, freeDelivery: threshold > 0 && quantity >= threshold };
+    }));
+  }, [cart, comboOffers, showToast]);
 
   const clearCart = useCallback(() => setCart([]), []);
 

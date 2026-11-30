@@ -8,9 +8,9 @@ import { money, Notice, Table, useData } from './shared';
 import type { Row } from './Products';
 
 type ComboItemForm = { variant_id: number | ''; quantity: number };
-type ComboForm = { name: string; description: string; price: string; image: string; active: boolean; featured: boolean; items: ComboItemForm[] };
+type ComboForm = { name: string; description: string; price: string; image: string; active: boolean; featured: boolean; freeDelivery: boolean; items: ComboItemForm[] };
 
-const blankForm = (): ComboForm => ({ name: '', description: '', price: '', image: '', active: true, featured: true, items: [{ variant_id: '', quantity: 1 }, { variant_id: '', quantity: 1 }] });
+const blankForm = (): ComboForm => ({ name: '', description: '', price: '', image: '', active: true, featured: true, freeDelivery: false, items: [{ variant_id: '', quantity: 1 }, { variant_id: '', quantity: 1 }] });
 
 export function ComboOffers() {
   const offers = useData<Row[]>('admin/combo-offers');
@@ -49,6 +49,7 @@ export function ComboOffers() {
       image: offer.image ?? '',
       active: Boolean(offer.active),
       featured: Boolean(offer.featured),
+      freeDelivery: Boolean(offer.free_delivery ?? offer.freeDelivery),
       items: offer.items.map((item: Row) => ({ variant_id: Number(item.variant_id), quantity: Number(item.quantity) })),
     });
     setMessage('');
@@ -171,6 +172,8 @@ export function ComboOffers() {
         <div className="combo-price-preview">
           <span>Current item total <strong>{money(componentTotal)}</strong></span>
           <span>Customer saves <strong className={savings < 0 ? 'is-invalid' : ''}>{money(Math.max(0, savings))}</strong></span>
+          <label className="check"><input type="checkbox" checked={form.freeDelivery} onChange={(event) => setForm({ ...form, freeDelivery: event.target.checked })} />Free delivery with this combo</label>
+          <p className="muted">Delivery charge is waived at checkout. Set the combo price equal to the item total for no product discount.</p>
           <div className="combo-publish-controls">
             <label className="check"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Publish this combo on the website</label>
             <label className="check"><input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} />Advertise this combo below the header</label>
@@ -187,7 +190,7 @@ export function ComboOffers() {
           const currentTotal = offer.items.reduce((sum: number, item: Row) => sum + Number(item.price) * Number(item.quantity), 0);
           const saved = currentTotal - Number(offer.price);
           return <tr key={offer.id}>
-            <td><strong>{offer.name}</strong>{offer.description && <div className="muted">{offer.description}</div>}</td>
+            <td><strong>{offer.name}</strong>{offer.free_delivery && <div className="badge">Free delivery</div>}{offer.description && <div className="muted">{offer.description}</div>}</td>
             <td>{offer.items.map((item: Row) => <div key={item.variant_id}>{item.product_name} · {item.variant_name} × {item.quantity}</div>)}</td>
             <td>{money(Number(offer.price))}</td>
             <td>{money(Math.max(0, saved))}</td>

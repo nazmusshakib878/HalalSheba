@@ -50,6 +50,7 @@ class OrderService {
                         'combo_offer_id' => (int)$combo->id,
                         'combo_offer_name' => $combo->name,
                         'combo_offer_updated_at' => $combo->updated_at,
+                        'combo_free_delivery' => (bool)$combo->free_delivery,
                     ];
                 }
                 $comboPrice = (int)$combo->price * $qty;
@@ -72,7 +73,7 @@ class OrderService {
             $lineTotal = (int)$v->price * $qty;
             $subtotal += $lineTotal;
             $payableSubtotal += $lineTotal;
-            $items[] = ['variant' => $v, 'quantity' => $qty, 'combo_offer_id' => null, 'combo_offer_name' => null];
+            $items[] = ['variant' => $v, 'quantity' => $qty, 'combo_offer_id' => null, 'combo_offer_name' => null, 'combo_free_delivery' => false];
         }
 
         // Calculate delivery charge from settings
@@ -84,9 +85,17 @@ class OrderService {
         $district = trim($d['district'] ?? 'Dhaka');
         $isDhaka = strcasecmp($district, 'Dhaka') === 0;
         $deliveryCharge = $deliverySettings['districts'][$district] ?? ($isDhaka ? $dhakaFee : $outsideFee);
-        $hasFreeDeliveryVariant = collect($items)->contains(fn($item) => (bool)($item['variant']->free_delivery ?? false));
+        $variantQuantities = [];
+        foreach ($items as $item) {
+            $variantId = (int)$item['variant']->id;
+            $variantQuantities[$variantId] = ($variantQuantities[$variantId] ?? 0) + (int)$item['quantity'];
+        }
+        $hasFreeDeliveryPromotion = collect($items)->contains(function ($item) use ($variantQuantities) {
+            $minimum = (int)($item['variant']->free_delivery_min_quantity ?? 0);
+            return !empty($item['combo_free_delivery']) || ($minimum > 0 && ($variantQuantities[(int)$item['variant']->id] ?? 0) >= $minimum);
+        });
 
-        if ($hasFreeDeliveryVariant || ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove)) {
+        if ($hasFreeDeliveryPromotion || ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove)) {
             $deliveryCharge = 0;
         }
 

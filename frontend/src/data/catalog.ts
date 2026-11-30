@@ -50,13 +50,14 @@ export interface Product {
   seoTitle?: string;
   seoDescription?: string;
   tags?: string[];
-  variants?: { id: number; name: string; sku: string; price: number; regularPrice?: number; freeDelivery?: boolean; available: number; image?: string }[];
+  variants?: { id: number; name: string; sku: string; price: number; regularPrice?: number; freeDelivery?: boolean; freeDeliveryMinQuantity?: number; available: number; image?: string }[];
   id: number;
   slug: string;
   name: string;
   price: number;
   regularPrice?: number;
   freeDelivery?: boolean;
+  freeDeliveryMinQuantity?: number;
   image: string;
   gallery?: string[];
   category: string;
@@ -91,6 +92,7 @@ export interface ComboOfferItem {
   price: number;
   available: number;
   freeDelivery?: boolean;
+  freeDeliveryMinQuantity?: number;
 }
 
 export interface ComboOffer {
@@ -103,6 +105,7 @@ export interface ComboOffer {
   image: string;
   active: boolean;
   featured: boolean;
+  freeDelivery?: boolean;
   inStock: boolean;
   items: ComboOfferItem[];
 }

@@ -27,11 +27,11 @@ test('shows every available combo in the header with featured offers first', () 
 test('sends the uploaded image and publish choices with the admin save request', () => {
   assert.deepEqual(buildComboOfferPayload({
     name: ' Winter Set ', description: '  Family offer ', price: '1250.50',
-    image: '/api/media/products/winter.webp', active: true, featured: true,
+    image: '/api/media/products/winter.webp', active: true, featured: true, freeDelivery: true,
     items: [{ variant_id: 17, quantity: 2 }, { variant_id: 29, quantity: 1 }],
   }), {
     name: 'Winter Set', description: 'Family offer', price: 125050,
-    image: '/api/media/products/winter.webp', active: true, featured: true,
+    image: '/api/media/products/winter.webp', active: true, featured: true, free_delivery: true,
     items: [{ variant_id: 17, quantity: 2 }, { variant_id: 29, quantity: 1 }],
   });
 });

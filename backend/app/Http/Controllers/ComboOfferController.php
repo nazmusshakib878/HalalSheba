@@ -29,6 +29,7 @@ class ComboOfferController extends Controller {
                 'active' => $data['active'] ?? true,
                 'image' => $data['image'] ?? null,
                 'featured' => $data['featured'] ?? true,
+                'free_delivery' => $data['free_delivery'] ?? false,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -57,6 +58,7 @@ class ComboOfferController extends Controller {
                 'active' => $data['active'] ?? $current->active,
                 'image' => array_key_exists('image', $data) ? $data['image'] : $current->image,
                 'featured' => $data['featured'] ?? $current->featured,
+                'free_delivery' => $data['free_delivery'] ?? $current->free_delivery,
                 'updated_at' => now(),
             ]);
             $this->replaceItems($id, $data['items']);
@@ -86,7 +88,7 @@ class ComboOfferController extends Controller {
                 ->join('products as p', 'p.id', '=', 'v.product_id')
                 ->where('ci.combo_offer_id', $offer->id)
                 ->where('v.active', true)->where('p.active', true)->whereNull('p.deleted_at')
-                ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.free_delivery', 'v.image as variant_image', 'p.name as product_name', 'p.images')
+                ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.free_delivery_min_quantity', 'v.image as variant_image', 'p.name as product_name', 'p.images')
                 ->get();
 
             if ($savedItemCount < 2 || $items->count() !== $savedItemCount) return null;
@@ -101,6 +103,7 @@ class ComboOfferController extends Controller {
                 'image' => $offer->image ?: ($items->first()->variant_image ?: (json_decode($items->first()->images ?? '[]', true)[0] ?? '/icon.png')),
                 'active' => (bool)$offer->active,
                 'featured' => (bool)$offer->featured,
+                'freeDelivery' => (bool)$offer->free_delivery || $items->contains(fn($item) => (int)$item->free_delivery_min_quantity > 0 && (int)$item->quantity >= (int)$item->free_delivery_min_quantity),
                 'inStock' => $regularPrice >= (int)$offer->price && $items->every(fn($item) => max(0, (int)$item->physical - (int)$item->reserved) >= (int)$item->quantity),
                 'items' => $items->map(fn($item) => [
                     'variantId' => (int)$item->variant_id,
@@ -109,7 +112,8 @@ class ComboOfferController extends Controller {
                     'variantName' => $item->variant_name,
                     'quantity' => (int)$item->quantity,
                     'price' => (int)$item->price / 100,
-                    'freeDelivery' => (bool)$item->free_delivery,
+                    'freeDelivery' => (int)$item->free_delivery_min_quantity > 0 && (int)$item->quantity >= (int)$item->free_delivery_min_quantity,
+                    'freeDeliveryMinQuantity' => (int)$item->free_delivery_min_quantity,
                     'available' => max(0, (int)$item->physical - (int)$item->reserved),
                 ])->values()->all(),
             ];
@@ -124,6 +128,7 @@ class ComboOfferController extends Controller {
             'active' => 'sometimes|boolean',
             'image' => 'sometimes|nullable|string|max:2048',
             'featured' => 'sometimes|boolean',
+            'free_delivery' => 'sometimes|boolean',
             'items' => 'required|array|min:2|max:20',
             'items.*.variant_id' => 'required|integer|distinct|exists:variants,id',
             'items.*.quantity' => 'required|integer|min:1|max:100',
@@ -158,6 +163,7 @@ class ComboOfferController extends Controller {
         abort_unless($offer, 404);
         $offer->active = (bool)$offer->active;
         $offer->featured = (bool)$offer->featured;
+        $offer->free_delivery = (bool)$offer->free_delivery;
         $offer->items = DB::table('combo_offer_items as ci')
             ->join('variants as v', 'v.id', '=', 'ci.variant_id')
             ->join('products as p', 'p.id', '=', 'v.product_id')

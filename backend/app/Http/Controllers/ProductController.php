@@ -16,6 +16,7 @@ class ProductController extends Controller {
         foreach (['features','images','tags','legacy'] as $key) $p->$key=json_decode($p->$key??'[]',true);
         $p->variants=DB::table('variants')->where('product_id',$id)->get()->map(function($variant) {
             $variant->free_delivery=(bool)$variant->free_delivery;
+            $variant->free_delivery_min_quantity=(int)($variant->free_delivery_min_quantity ?? 0);
             return $variant;
         });
         return $p;
@@ -42,6 +43,7 @@ class ProductController extends Controller {
             'variants.*.sku'=>'nullable|string|max:255|distinct','variants.*.price'=>'required|integer|min:0',
             'variants.*.regular_price'=>'nullable|integer|min:0','variants.*.cost'=>'required|integer|min:0',
             'variants.*.low_stock_threshold'=>'required|integer|min:0','variants.*.image'=>'nullable|string|max:2048', 'variants.*.active'=>'boolean', 'variants.*.free_delivery'=>'sometimes|boolean',
+            'variants.*.free_delivery_min_quantity'=>'sometimes|integer|min:0|max:1000',
         ]);
         return DB::transaction(function() use($d,$id) {
             $variants=$d['variants']; unset($d['variants']);
@@ -68,6 +70,8 @@ class ProductController extends Controller {
             $kept=[]; $usedSkus=[];
             foreach($variants as $v) {
                 $vid=$v['id']??null; unset($v['id']);
+                // Keep the old checkbox API working for existing integrations.
+                if (!array_key_exists('free_delivery_min_quantity', $v) && array_key_exists('free_delivery', $v)) $v['free_delivery_min_quantity']=!empty($v['free_delivery'])?1:0;
                 if($vid) abort_unless(DB::table('variants')->where('product_id',$id)->where('id',$vid)->exists(),422,'Invalid variant.');
                 // SKU is no longer entered in the admin form: generate it from
                 // the (final) product slug + variant name, e.g. seed-jaggery-1kg.

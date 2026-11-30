@@ -27,7 +27,12 @@ export function ProductCard({ product }: ProductCardProps) {
   // the product detail page (which starts at variant index 0). addToCart
   // also falls back to variants[0] when variantId is undefined.
   const effectiveVariant = selected ?? variants[0];
-  const hasFreeDelivery = Boolean(effectiveVariant?.freeDelivery ?? product.freeDelivery);
+  const freeDeliveryMinQuantity = Number(effectiveVariant?.freeDeliveryMinQuantity ?? product.freeDeliveryMinQuantity ?? ((effectiveVariant?.freeDelivery ?? product.freeDelivery) ? 1 : 0));
+  const freeDeliveryLabel = freeDeliveryMinQuantity > 0
+    ? freeDeliveryMinQuantity === 1 ? "Free delivery" : `Free delivery from ${freeDeliveryMinQuantity} units`
+    : !selected && variants.some((variant) => Number(variant.freeDeliveryMinQuantity ?? (variant.freeDelivery ? 1 : 0)) > 0)
+      ? "Free delivery on select sizes"
+      : null;
   const minPrice = hasVariants ? Math.min(...variants.map((v) => v.price)) : product.price;
   const maxPrice = hasVariants ? Math.max(...variants.map((v) => v.price)) : product.price;
 
@@ -62,9 +67,9 @@ export function ProductCard({ product }: ProductCardProps) {
             className="h-full w-full object-contain"
           />
         </Link>
-        {hasFreeDelivery && (
+        {freeDeliveryLabel && (
           <span className="absolute left-2 top-2 rounded-full bg-emerald-700 px-2 py-1 text-[9px] font-bold text-white shadow-sm sm:text-[10px]">
-            Free delivery
+            {freeDeliveryLabel}
           </span>
         )}
       </div>

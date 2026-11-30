@@ -24,7 +24,7 @@ export function ComboOfferShowcase() {
       <div className="store-hero store-hero--honey" role="region" aria-roledescription="carousel" aria-label={`${offer.name}, combo offer`}>
         <div className="store-hero-copy">
           <p className="store-hero-kicker"><span aria-hidden="true" /> HALAL SHEBA <span className="store-hero-kicker-divider">/</span> COMBO OFFER {String(index + 1).padStart(2, "0")}</p>
-          <h1>{offer.name}<br /><em>একসাথে নিন, সাশ্রয় করুন</em></h1>
+          <h1>{offer.name}<br /><em>{savings > 0 ? "একসাথে নিন, সাশ্রয় করুন" : offer.freeDelivery ? "ফ্রি ডেলিভারি অফার" : "কম্বো অফার"}</em></h1>
           <p className="store-hero-description">{offer.description || offer.items.map((item) => `${item.productName} · ${item.variantName} × ${item.quantity}`).join("  +  ")}</p>
           <div className="store-hero-actions">
             <button type="button" onClick={() => addComboOfferToCart(offer)} className="store-primary-link inline-flex items-center gap-3 text-sm font-bold text-white">
@@ -34,6 +34,7 @@ export function ComboOfferShowcase() {
               <strong>{formatTaka(offer.price)}</strong>
               {offer.regularPrice > offer.price && <del>{formatTaka(offer.regularPrice)}</del>}
               {savings > 0 && <span>Save {formatTaka(savings)}</span>}
+              {offer.freeDelivery && <span>Free delivery</span>}
             </span>
           </div>
         </div>

@@ -149,7 +149,8 @@ function CheckoutInner() {
     if(!p)return undefined;
     const v=p.variants?.find(v=>String(v.id)===searchParams.get('variant')) || p.variants?.[buyNowSlug==='sorishar-tel-5-liter'?1:0];
     if(!v)return undefined;
-    return {...p,variantId:v.id,price:v.price,freeDelivery:v.freeDelivery,weight:v.name,image:v.image||p.image,inStock:v.available>0};
+    const freeDeliveryMinQuantity=Number(v.freeDeliveryMinQuantity??(v.freeDelivery?1:0));
+    return {...p,variantId:v.id,price:v.price,freeDeliveryMinQuantity,weight:v.name,image:v.image||p.image,inStock:v.available>0};
   },[PRODUCTS,buyNowSlug,searchParams]);
 
   const [buyNowCount, setBuyNowCount] = useState(buyNowQty);
@@ -164,7 +165,8 @@ function CheckoutInner() {
           name: buyNowProduct.name,
           price: buyNowProduct.price,
           regularPrice: buyNowProduct.regularPrice,
-          freeDelivery: buyNowProduct.freeDelivery,
+          freeDelivery: Number(buyNowProduct.freeDeliveryMinQuantity ?? 0) > 0 && buyNowCount >= Number(buyNowProduct.freeDeliveryMinQuantity),
+          freeDeliveryMinQuantity: buyNowProduct.freeDeliveryMinQuantity,
           image: buyNowProduct.image,
           weight: buyNowProduct.weight,
           quantity: buyNowCount,

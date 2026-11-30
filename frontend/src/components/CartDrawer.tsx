@@ -148,6 +148,11 @@ export function CartDrawer() {
                           Free delivery
                         </span>
                       )}
+                      {!item.freeDelivery && item.freeDeliveryMinQuantity && item.freeDeliveryMinQuantity > item.quantity && (
+                        <span className="text-[10px] font-medium text-emerald-800">
+                          Add {item.freeDeliveryMinQuantity - item.quantity} more for free delivery
+                        </span>
+                      )}
                     </div>
 
                     <div className="mt-2 flex items-center justify-between">

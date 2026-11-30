@@ -14,7 +14,9 @@ export function OfferZoneSection({ products }: { products: Product[] }) {
   const offeredProducts = products.filter(
     (product) =>
       Boolean(product.regularPrice && product.regularPrice > product.price) ||
-      product.badgeLeft === "Offered Items",
+      product.badgeLeft === "Offered Items" ||
+      Number(product.freeDeliveryMinQuantity ?? 0) > 0 ||
+      Boolean(product.variants?.some((variant) => Number(variant.freeDeliveryMinQuantity ?? (variant.freeDelivery ? 1 : 0)) > 0)),
   );
   const availableCombos: ComboOffer[] = getHeaderComboOffers(comboOffers);
 
@@ -58,6 +60,11 @@ export function OfferZoneSection({ products }: { products: Product[] }) {
                     {savings > 0 && (
                       <span className="absolute left-3 top-3 rounded-full bg-[#174b39] px-2.5 py-1 text-[10px] font-bold tracking-wide text-white">
                         SAVE {formatTaka(savings)}
+                      </span>
+                    )}
+                    {offer.freeDelivery && (
+                      <span className="absolute right-3 top-3 rounded-full bg-emerald-700 px-2.5 py-1 text-[10px] font-bold tracking-wide text-white">
+                        FREE DELIVERY
                       </span>
                     )}
                   </div>
