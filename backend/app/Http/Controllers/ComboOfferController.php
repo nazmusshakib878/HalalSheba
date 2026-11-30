@@ -17,7 +17,7 @@ class ComboOfferController extends Controller {
 
     public function store(Request $request) {
         $data = $this->validated($request);
-        $this->assertValidComponents($data);
+        $data = $this->assertValidComponents($data);
 
         $id = DB::transaction(function () use ($data) {
             $now = now();
@@ -44,8 +44,10 @@ class ComboOfferController extends Controller {
 
     public function update(Request $request, int $id) {
         abort_unless(DB::table('combo_offers')->where('id', $id)->exists(), 404);
+        $current = DB::table('combo_offers')->find($id);
+        $request->merge(['free_delivery' => $request->has('free_delivery') ? $request->input('free_delivery') : (bool)$current->free_delivery]);
         $data = $this->validated($request);
-        $this->assertValidComponents($data);
+        $data = $this->assertValidComponents($data);
 
         DB::transaction(function () use ($data, $id) {
             $before = $this->adminOffer($id);
@@ -124,7 +126,7 @@ class ComboOfferController extends Controller {
         return $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
-            'price' => 'required|integer|min:1',
+            'price' => 'nullable|required_unless:free_delivery,true|integer|min:1',
             'active' => 'sometimes|boolean',
             'image' => 'sometimes|nullable|string|max:2048',
             'featured' => 'sometimes|boolean',
@@ -135,7 +137,7 @@ class ComboOfferController extends Controller {
         ]);
     }
 
-    private function assertValidComponents(array $data): void {
+    private function assertValidComponents(array $data): array {
         $variantIds = collect($data['items'])->pluck('variant_id')->map(fn($id) => (int)$id)->all();
         $variants = DB::table('variants as v')
             ->join('products as p', 'p.id', '=', 'v.product_id')
@@ -143,7 +145,12 @@ class ComboOfferController extends Controller {
             ->select('v.id', 'v.price')->get()->keyBy('id');
         abort_unless($variants->count() === count($variantIds), 422, 'Every combo item must be an active product variant.');
         $currentTotal = collect($data['items'])->sum(fn($item) => (int)$variants[$item['variant_id']]->price * (int)$item['quantity']);
-        abort_if((int)$data['price'] > $currentTotal, 422, 'Combo price must be lower than or equal to the current item total.');
+        if (!empty($data['free_delivery'])) {
+            $data['price'] = $currentTotal;
+        } else {
+            abort_if((int)$data['price'] > $currentTotal, 422, 'Combo price must be lower than or equal to the current item total.');
+        }
+        return $data;
     }
 
     private function replaceItems(int $id, array $items): void {

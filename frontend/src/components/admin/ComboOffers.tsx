@@ -37,19 +37,20 @@ export function ComboOffers() {
     const variant = variants.find((entry) => entry.id === Number(item.variant_id));
     return sum + (variant?.price ?? 0) * Math.max(0, Number(item.quantity) || 0);
   }, 0);
-  const savings = componentTotal - Math.round((Number(form.price) || 0) * 100);
+  const savings = form.freeDelivery ? 0 : componentTotal - Math.round((Number(form.price) || 0) * 100);
 
   const resetForm = () => { setEditingId(null); setForm(blankForm()); };
   const editOffer = (offer: Row) => {
+    const freeDelivery = Boolean(offer.free_delivery ?? offer.freeDelivery);
     setEditingId(Number(offer.id));
     setForm({
       name: offer.name,
       description: offer.description ?? '',
-      price: String(Number(offer.price) / 100),
+      price: freeDelivery ? '' : String(Number(offer.price) / 100),
       image: offer.image ?? '',
       active: Boolean(offer.active),
       featured: Boolean(offer.featured),
-      freeDelivery: Boolean(offer.free_delivery ?? offer.freeDelivery),
+      freeDelivery,
       items: offer.items.map((item: Row) => ({ variant_id: Number(item.variant_id), quantity: Number(item.quantity) })),
     });
     setMessage('');
@@ -82,7 +83,7 @@ export function ComboOffers() {
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length) {
       setIsError(true); setMessage('Choose a different active product variant for each combo item.'); return;
     }
-    if (Number(form.price) <= 0 || Math.round(Number(form.price) * 100) > componentTotal) {
+    if (!form.freeDelivery && (Number(form.price) <= 0 || Math.round(Number(form.price) * 100) > componentTotal)) {
       setIsError(true); setMessage('Combo price must be positive and no higher than the current item total.'); return;
     }
     setBusy(true);
@@ -134,8 +135,15 @@ export function ComboOffers() {
       <form onSubmit={submit}>
         <div className="grid">
           <label>Offer name<input required maxLength={255} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Honey & Ghee Family Combo" /></label>
-          <label>Combo price (৳)<input required type="number" min="0.01" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>
           <label className="span-2">Short description<textarea maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="A short description customers will see" /></label>
+          <div className="combo-price-choice span-2">
+            <label>Combo price (৳)<input required={!form.freeDelivery} disabled={form.freeDelivery} type="number" min="0.01" step="0.01" placeholder={form.freeDelivery ? 'Uses the current item total' : ''} value={form.price} onChange={(event) => {
+              const price = event.target.value;
+              setForm((current) => ({ ...current, price, freeDelivery: price ? false : current.freeDelivery }));
+            }} /></label>
+            <label className="check"><input type="checkbox" checked={form.freeDelivery} onChange={(event) => setForm((current) => ({ ...current, freeDelivery: event.target.checked, price: event.target.checked ? '' : current.price }))} />Free delivery with this combo</label>
+            {form.freeDelivery && <p className="muted">Customers pay the current item total. No product discount is applied, and delivery is free.</p>}
+          </div>
         </div>
 
         <div className="combo-campaign-upload">
@@ -172,8 +180,7 @@ export function ComboOffers() {
         <div className="combo-price-preview">
           <span>Current item total <strong>{money(componentTotal)}</strong></span>
           <span>Customer saves <strong className={savings < 0 ? 'is-invalid' : ''}>{money(Math.max(0, savings))}</strong></span>
-          <label className="check"><input type="checkbox" checked={form.freeDelivery} onChange={(event) => setForm({ ...form, freeDelivery: event.target.checked })} />Free delivery with this combo</label>
-          <p className="muted">Delivery charge is waived at checkout. Set the combo price equal to the item total for no product discount.</p>
+          {form.freeDelivery && <p className="muted">Delivery charge is waived at checkout for this combo.</p>}
           <div className="combo-publish-controls">
             <label className="check"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Publish this combo on the website</label>
             <label className="check"><input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} />Advertise this combo below the header</label>

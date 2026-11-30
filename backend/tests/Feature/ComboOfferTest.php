@@ -125,6 +125,19 @@ class ComboOfferTest extends TestCase {
         $this->assertDatabaseCount('combo_offers',0);
     }
 
+    public function test_combo_offer_requires_a_price_when_free_delivery_is_not_selected(): void {
+        [$honey,$ghee] = $this->variants();
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson('/api/admin/combo-offers',[
+            'name'=>'Unpriced bundle','items'=>[
+                ['variant_id'=>$honey,'quantity'=>1],['variant_id'=>$ghee,'quantity'=>1],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('price');
+
+        $this->assertDatabaseCount('combo_offers',0);
+    }
+
     public function test_combo_quote_and_order_use_server_price_and_reserve_every_component(): void {
         [$honey,$ghee] = $this->variants();
         $comboId = $this->combo($honey,$ghee);
@@ -149,11 +162,11 @@ class ComboOfferTest extends TestCase {
         [$honey,$ghee] = $this->variants();
         DB::table('settings')->insert(['key'=>'delivery','value'=>json_encode(['dhaka'=>5000,'outside'=>10000])]);
         $this->actingAs(User::factory()->create());
-        $payload = ['name'=>'Honey & Ghee Free Delivery','price'=>130000,'active'=>true,'featured'=>false,'free_delivery'=>true,'items'=>[
+        $payload = ['name'=>'Honey & Ghee Free Delivery','active'=>true,'featured'=>false,'free_delivery'=>true,'items'=>[
             ['variant_id'=>$honey,'quantity'=>1],['variant_id'=>$ghee,'quantity'=>2],
         ]];
         $saved = $this->postJson('/api/admin/combo-offers',$payload)->assertCreated()
-            ->assertJsonPath('free_delivery',true);
+            ->assertJsonPath('free_delivery',true)->assertJsonPath('price',130000);
         $comboId = $saved->json('id');
         $this->getJson('/api/combo-offers')->assertOk()
             ->assertJsonPath('0.freeDelivery',true)
