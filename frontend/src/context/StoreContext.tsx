@@ -20,6 +20,7 @@ export interface CartItem {
   name: string;
   price: number;
   regularPrice?: number;
+  freeDelivery?: boolean;
   image: string;
   weight?: string;
   quantity: number;
@@ -155,9 +156,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (item.comboOfferId) {
           const offer = comboOffers.find((entry) => entry.id === item.comboOfferId);
           if (!offer) return item;
-          if (offer.price === item.price && offer.regularPrice === item.regularPrice && offer.name === item.name && offer.image === item.image) return item;
+          const freeDelivery = offer.items.some((entry) => entry.freeDelivery);
+          if (offer.price === item.price && offer.regularPrice === item.regularPrice && offer.name === item.name && offer.image === item.image && freeDelivery === Boolean(item.freeDelivery)) return item;
           changed = true;
-          return { ...item, price: offer.price, regularPrice: offer.regularPrice, name: offer.name, image: offer.image };
+          return { ...item, price: offer.price, regularPrice: offer.regularPrice, name: offer.name, image: offer.image, freeDelivery };
         }
         const product = PRODUCTS.find((p) => p.id === item.productId || p.slug === item.slug);
         if (!product) return item;
@@ -167,12 +169,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const newName = product.name;
         const newWeight = variant?.name || product.weight || item.weight;
         const newImage = variant?.image || product.image || item.image;
+        const newFreeDelivery = Boolean(variant?.freeDelivery ?? product.freeDelivery);
         if (
           newPrice !== item.price ||
           newRegularPrice !== item.regularPrice ||
           newName !== item.name ||
           newWeight !== item.weight ||
-          newImage !== item.image
+          newImage !== item.image ||
+          newFreeDelivery !== Boolean(item.freeDelivery)
         ) {
           changed = true;
           return {
@@ -182,6 +186,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             name: newName,
             weight: newWeight,
             image: newImage,
+            freeDelivery: newFreeDelivery,
           };
         }
         return item;
@@ -216,6 +221,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           price: product.price,
           regularPrice: product.regularPrice,
           image: product.image,
+          freeDelivery: product.freeDelivery,
           available: 100,
         };
 
@@ -242,6 +248,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             name: product.name,
             price: variantPrice,
             regularPrice: product.regularPrice,
+            freeDelivery: Boolean(variant.freeDelivery ?? product.freeDelivery),
             image: variant.image || product.image,
             weight: variant.name || product.weight || "Standard",
             quantity,
@@ -268,6 +275,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         name: offer.name,
         price: offer.price,
         regularPrice: offer.regularPrice,
+        freeDelivery: offer.items.some((item) => item.freeDelivery),
         image: offer.image,
         weight: `${offer.items.length} products`,
         quantity,

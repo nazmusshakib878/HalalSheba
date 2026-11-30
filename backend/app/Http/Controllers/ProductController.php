@@ -14,7 +14,10 @@ class ProductController extends Controller {
     public function detail(int $id) {
         $p=DB::table('products')->find($id); abort_unless($p,404);
         foreach (['features','images','tags','legacy'] as $key) $p->$key=json_decode($p->$key??'[]',true);
-        $p->variants=DB::table('variants')->where('product_id',$id)->get();
+        $p->variants=DB::table('variants')->where('product_id',$id)->get()->map(function($variant) {
+            $variant->free_delivery=(bool)$variant->free_delivery;
+            return $variant;
+        });
         return $p;
     }
     public function save(Request $r, ?int $id=null) {
@@ -38,7 +41,7 @@ class ProductController extends Controller {
             'variants'=>'required|array|min:1','variants.*.id'=>'nullable|integer', 'variants.*.name'=>'required|string|max:255',
             'variants.*.sku'=>'nullable|string|max:255|distinct','variants.*.price'=>'required|integer|min:0',
             'variants.*.regular_price'=>'nullable|integer|min:0','variants.*.cost'=>'required|integer|min:0',
-            'variants.*.low_stock_threshold'=>'required|integer|min:0','variants.*.image'=>'nullable|string|max:2048', 'variants.*.active'=>'boolean',
+            'variants.*.low_stock_threshold'=>'required|integer|min:0','variants.*.image'=>'nullable|string|max:2048', 'variants.*.active'=>'boolean', 'variants.*.free_delivery'=>'sometimes|boolean',
         ]);
         return DB::transaction(function() use($d,$id) {
             $variants=$d['variants']; unset($d['variants']);

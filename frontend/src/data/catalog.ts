@@ -50,12 +50,13 @@ export interface Product {
   seoTitle?: string;
   seoDescription?: string;
   tags?: string[];
-  variants?: { id: number; name: string; sku: string; price: number; regularPrice?: number; available: number; image?: string }[];
+  variants?: { id: number; name: string; sku: string; price: number; regularPrice?: number; freeDelivery?: boolean; available: number; image?: string }[];
   id: number;
   slug: string;
   name: string;
   price: number;
   regularPrice?: number;
+  freeDelivery?: boolean;
   image: string;
   gallery?: string[];
   category: string;
@@ -89,6 +90,7 @@ export interface ComboOfferItem {
   quantity: number;
   price: number;
   available: number;
+  freeDelivery?: boolean;
 }
 
 export interface ComboOffer {

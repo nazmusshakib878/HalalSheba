@@ -27,7 +27,7 @@ export default function ProductDetailPage() {
   const base=PRODUCTS.find(p=>p.slug===(params?.slug==='sorishar-tel-5-liter'?'sorishar-tel':params?.slug));
   if(!base) notFound();
   const selected=base.variants?.[variantIndex] || base.variants?.[0];
-  const product={...base,variantId:selected?.id,price:selected?.price??base.price,regularPrice:selected?.regularPrice,weight:selected?.name??base.weight,image:selected?.image||base.image,inStock:selected ? selected.available > 0 : base.inStock};
+  const product={...base,variantId:selected?.id,price:selected?.price??base.price,regularPrice:selected?.regularPrice,freeDelivery:selected?.freeDelivery??base.freeDelivery,weight:selected?.name??base.weight,image:selected?.image||base.image,inStock:selected ? selected.available > 0 : base.inStock};
 
   const images =
     product.gallery && product.gallery.length > 0
@@ -220,6 +220,12 @@ export default function ProductDetailPage() {
                 </span>
               )}
             </div>
+
+            {selected?.freeDelivery && (
+              <p className="inline-flex w-fit items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                Free delivery for this size
+              </p>
+            )}
 
             <p className="text-[15px] leading-relaxed text-slate-600">
               {product.shortDescription}

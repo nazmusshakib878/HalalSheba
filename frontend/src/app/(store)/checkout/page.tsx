@@ -149,7 +149,7 @@ function CheckoutInner() {
     if(!p)return undefined;
     const v=p.variants?.find(v=>String(v.id)===searchParams.get('variant')) || p.variants?.[buyNowSlug==='sorishar-tel-5-liter'?1:0];
     if(!v)return undefined;
-    return {...p,variantId:v.id,price:v.price,weight:v.name,image:v.image||p.image,inStock:v.available>0};
+    return {...p,variantId:v.id,price:v.price,freeDelivery:v.freeDelivery,weight:v.name,image:v.image||p.image,inStock:v.available>0};
   },[PRODUCTS,buyNowSlug,searchParams]);
 
   const [buyNowCount, setBuyNowCount] = useState(buyNowQty);
@@ -164,6 +164,7 @@ function CheckoutInner() {
           name: buyNowProduct.name,
           price: buyNowProduct.price,
           regularPrice: buyNowProduct.regularPrice,
+          freeDelivery: buyNowProduct.freeDelivery,
           image: buyNowProduct.image,
           weight: buyNowProduct.weight,
           quantity: buyNowCount,
@@ -212,17 +213,18 @@ function CheckoutInner() {
 
   // Delivery Charge calculation
   const subtotal = checkoutItems.reduce((sum,item)=>sum+item.price*item.quantity,0);
+  const hasFreeDeliveryItem=checkoutItems.some(item=>Boolean(item.freeDelivery));
   const delivery = settings.delivery || {};
   const districtFees = (delivery.districts || {}) as Record<string,number>;
   const defaultFee=Number(districtFees[district]??(district==='Dhaka'?delivery.dhaka??0:delivery.outside??0))/100;
-  const deliveryCost=quote?quote.delivery_charge/100:!district?0:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
+  const deliveryCost=quote?quote.delivery_charge/100:hasFreeDeliveryItem?0:!district?0:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
   const discount=quote?quote.discount/100:0;
   const total=quote?quote.total/100:subtotal+deliveryCost;
   // Amount to pay right now, and what stays due on delivery.
   const halfAmount = Math.round(total / 2);
   const payNow = payPlan === "full" ? total : payPlan === "half" ? halfAmount : 0;
   const dueOnDelivery = total - payNow;
-  React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district]);
+  React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district,hasFreeDeliveryItem]);
   const handleApplyCoupon=async(e:React.FormEvent)=>{
     e.preventDefault();
     if (!district) { showToast("অনুগ্রহ করে প্রথমে আপনার জেলা সিলেক্ট করুন", "info"); return; }
@@ -525,9 +527,12 @@ function CheckoutInner() {
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold text-gray-800 truncate">
-                        {item.name}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-[13.5px] font-semibold text-gray-800 truncate">
+                          {item.name}
+                        </p>
+                        {item.freeDelivery && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">Free delivery</span>}
+                      </div>
                       <div className="mt-1 flex items-center gap-3 text-xs text-gray-600">
                         <div className="flex items-center gap-1.5">
                           <span>{item.weight || "Variant"} • Qty:</span>
@@ -945,7 +950,7 @@ function CheckoutInner() {
             </div>
             <div className="flex items-center justify-between text-gray-700">
               <span>Delivery cost</span>
-              <span className="font-medium text-gray-900">{district ? `${formatTakaDecimals(deliveryCost)} BDT` : "Select district first"}</span>
+              <span className={hasFreeDeliveryItem ? "font-semibold text-emerald-700" : "font-medium text-gray-900"}>{hasFreeDeliveryItem ? "Free delivery" : district ? `${formatTakaDecimals(deliveryCost)} BDT` : "Select district first"}</span>
             </div>
             {discount > 0 && (
               <div className="flex items-center justify-between text-emerald-700 font-semibold">

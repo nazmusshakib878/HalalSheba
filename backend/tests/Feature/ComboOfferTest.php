@@ -41,6 +41,29 @@ class ComboOfferTest extends TestCase {
     public function test_admin_combo_offer_routes_require_authentication(): void {
         $this->getJson('/api/admin/combo-offers')->assertUnauthorized();
         $this->postJson('/api/admin/combo-offers',[])->assertUnauthorized();
+        $this->deleteJson('/api/admin/combo-offers/1')->assertUnauthorized();
+    }
+
+    public function test_admin_can_delete_combo_offer_without_losing_order_history(): void {
+        [$honey,$ghee] = $this->variants();
+        $comboId = $this->combo($honey, $ghee);
+        $customerId = DB::table('customers')->insertGetId(['name'=>'Combo buyer','phone'=>'01712345678','address'=>'House 4','created_at'=>now(),'updated_at'=>now()]);
+        DB::table('order_items')->insert([
+            'order_id'=>DB::table('orders')->insertGetId(['reference'=>\Illuminate\Support\Str::uuid(),'idempotency_key'=>\Illuminate\Support\Str::uuid(),'customer_id'=>$customerId,'address'=>'House 4','district'=>'Dhaka','subtotal'=>75000,'total'=>75000,'created_at'=>now(),'updated_at'=>now()]),
+            'variant_id'=>$honey,'name'=>'Honey','variant'=>'500g','sku'=>'HONEY-500','quantity'=>1,'price'=>50000,'cost'=>25000,'combo_offer_id'=>$comboId,'combo_offer_name'=>'Honey & Ghee Set','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $this->actingAs(User::factory()->create());
+
+        $this->deleteJson('/api/admin/combo-offers/'.$comboId)->assertOk()->assertJsonPath('deleted', true);
+
+        $this->assertDatabaseHas('combo_offers', ['id'=>$comboId,'active'=>0]);
+        $this->assertDatabaseHas('order_items', ['combo_offer_id'=>$comboId,'combo_offer_name'=>'Honey & Ghee Set']);
+        $this->getJson('/api/combo-offers')->assertOk()->assertExactJson([]);
+    }
+
+    public function test_admin_cannot_delete_missing_combo_offer(): void {
+        $this->actingAs(User::factory()->create());
+        $this->deleteJson('/api/admin/combo-offers/999')->assertNotFound();
     }
 
     public function test_admin_can_save_valid_bundle_and_public_catalog_only_returns_active_offers(): void {

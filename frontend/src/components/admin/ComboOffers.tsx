@@ -20,6 +20,7 @@ export function ComboOffers() {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
 
   const variants = useMemo(() => (products.data ?? []).filter((product) => product.active && !product.deleted_at)
@@ -103,6 +104,20 @@ export function ComboOffers() {
     items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item),
   }));
 
+  const deleteOffer = async (offer: Row) => {
+    if (!window.confirm(`Delete “${offer.name}”? It will stop appearing on the website; existing order history will be kept.`)) return;
+    setDeletingId(Number(offer.id)); setMessage('');
+    try {
+      await api(`admin/combo-offers/${offer.id}`, { method: 'DELETE' });
+      if (editingId === Number(offer.id)) resetForm();
+      notifyCatalogUpdated();
+      await offers.reload();
+      setIsError(false); setMessage('Combo offer deleted. Existing order history was kept.');
+    } catch (error) {
+      setIsError(true); setMessage((error as Error).message);
+    } finally { setDeletingId(null); }
+  };
+
   return <>
     <div className="toolbar">
       <div><h1>Combo Offers</h1><p className="muted">Build multi-product bundles, set the bundle price, and choose when each offer is live.</p></div>
@@ -177,7 +192,7 @@ export function ComboOffers() {
             <td>{money(Number(offer.price))}</td>
             <td>{money(Math.max(0, saved))}</td>
             <td><span className={'badge '+(offer.active ? '' : 'warning')}>{offer.active ? 'Live' : 'Inactive'}</span></td>
-            <td><button type="button" className="secondary" disabled={imageBusy || busy} onClick={() => editOffer(offer)}>Edit</button></td>
+            <td><div className="row"><button type="button" className="secondary" disabled={imageBusy || busy || deletingId !== null} onClick={() => editOffer(offer)}>Edit</button><button type="button" className="danger" disabled={imageBusy || busy || deletingId !== null} onClick={() => deleteOffer(offer)}>{deletingId === Number(offer.id) ? 'Deleting…' : 'Delete'}</button></div></td>
           </tr>;
         })}
       </Table>}

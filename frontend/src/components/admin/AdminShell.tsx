@@ -9,15 +9,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [unreadOrderCount, setUnreadOrderCount] = useState<number>(0);
-  const [user, setUser] = useState<{ name: string; role: string } | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = sessionStorage.getItem('admin_user_cache');
-        if (stored) return JSON.parse(stored);
-      } catch {}
-    }
-    return null;
-  });
+  const [user, setUser] = useState<{ name: string; role: string } | null>(null);
 
   const markOrdersAsSeen = useCallback(() => {
     setUnreadOrderCount(0);
@@ -58,17 +50,27 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      api<{ name: string; role: string }>('admin/me')
-        .then((u) => {
-          setUser(u);
-          try {
-            sessionStorage.setItem('admin_user_cache', JSON.stringify(u));
-          } catch {}
-        })
-        .catch(() => {});
-    }
-  }, [user]);
+    let cancelled = false;
+    try {
+      const stored = sessionStorage.getItem('admin_user_cache');
+      if (stored) {
+        setUser(JSON.parse(stored));
+        return () => { cancelled = true; };
+      }
+    } catch {}
+
+    api<{ name: string; role: string }>('admin/me')
+      .then((u) => {
+        if (cancelled) return;
+        setUser(u);
+        try {
+          sessionStorage.setItem('admin_user_cache', JSON.stringify(u));
+        } catch {}
+      })
+      .catch(() => {});
+
+    return () => { cancelled = true; };
+  }, []);
 
   // When visiting orders page, automatically clear the badge
   useEffect(() => {

@@ -84,8 +84,9 @@ class OrderService {
         $district = trim($d['district'] ?? 'Dhaka');
         $isDhaka = strcasecmp($district, 'Dhaka') === 0;
         $deliveryCharge = $deliverySettings['districts'][$district] ?? ($isDhaka ? $dhakaFee : $outsideFee);
+        $hasFreeDeliveryVariant = collect($items)->contains(fn($item) => (bool)($item['variant']->free_delivery ?? false));
 
-        if ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove) {
+        if ($hasFreeDeliveryVariant || ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove)) {
             $deliveryCharge = 0;
         }
 

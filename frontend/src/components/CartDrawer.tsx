@@ -131,7 +131,7 @@ export function CartDrawer() {
                       </button>
                     </div>
 
-                    <div className="mt-1 flex items-baseline gap-2">
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-[13px] font-bold text-[#f48721]">
                         {formatTaka(item.price)}
                       </span>
@@ -141,6 +141,11 @@ export function CartDrawer() {
                       {item.weight && (
                         <span className="text-[11px] text-gray-500 font-medium">
                           ({item.weight})
+                        </span>
+                      )}
+                      {item.freeDelivery && (
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                          Free delivery
                         </span>
                       )}
                     </div>
@@ -192,7 +197,9 @@ export function CartDrawer() {
               </span>
             </div>
             <p className="text-xs text-gray-500">
-              Delivery charge (৳{dhakaFee} Inside Dhaka / ৳{outsideFee} Outside Dhaka) calculated at checkout.
+              {cart.some((item) => item.freeDelivery)
+                ? "Free delivery will be applied to this order."
+                : `Delivery charge (৳${dhakaFee} Inside Dhaka / ৳${outsideFee} Outside Dhaka) calculated at checkout.`}
             </p>
             <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button

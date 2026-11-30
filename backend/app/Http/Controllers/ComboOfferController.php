@@ -67,6 +67,17 @@ class ComboOfferController extends Controller {
         return response()->json($this->adminOffer($id));
     }
 
+    public function destroy(int $id) {
+        abort_unless(DB::table('combo_offers')->where('id', $id)->exists(), 404);
+        DB::transaction(function () use ($id) {
+            $before = $this->adminOffer($id);
+            DB::table('combo_offers')->where('id', $id)->update(['active' => false, 'updated_at' => now()]);
+            Audit::record('combo_offer.delete', 'combo_offer', $id, ['before' => $before, 'after' => $this->adminOffer($id)]);
+        });
+        CatalogController::clearCache();
+        return response()->json(['deleted' => true]);
+    }
+
     public static function publicOffers(): array {
         return DB::table('combo_offers')->where('active', true)->orderByDesc('id')->get()->map(function ($offer) {
             $savedItemCount = DB::table('combo_offer_items')->where('combo_offer_id', $offer->id)->count();
@@ -75,7 +86,7 @@ class ComboOfferController extends Controller {
                 ->join('products as p', 'p.id', '=', 'v.product_id')
                 ->where('ci.combo_offer_id', $offer->id)
                 ->where('v.active', true)->where('p.active', true)->whereNull('p.deleted_at')
-                ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.image as variant_image', 'p.name as product_name', 'p.images')
+                ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.free_delivery', 'v.image as variant_image', 'p.name as product_name', 'p.images')
                 ->get();
 
             if ($savedItemCount < 2 || $items->count() !== $savedItemCount) return null;
@@ -98,6 +109,7 @@ class ComboOfferController extends Controller {
                     'variantName' => $item->variant_name,
                     'quantity' => (int)$item->quantity,
                     'price' => (int)$item->price / 100,
+                    'freeDelivery' => (bool)$item->free_delivery,
                     'available' => max(0, (int)$item->physical - (int)$item->reserved),
                 ])->values()->all(),
             ];

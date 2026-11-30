@@ -6,6 +6,7 @@ import {BrandCarousel} from '@/components/BrandCarousel';
 import {ProductCarouselSection} from '@/components/ProductCarouselSection';
 import {RotiMakerSection} from '@/components/RotiMakerSection';
 import {TestimonialsSection} from '@/components/TestimonialsSection';
+import {OfferZoneSection} from '@/components/OfferZoneSection';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -27,5 +28,5 @@ export default async function HomePage(){
    list.forEach(p=>seen.add(p.id));
    return {slug, list};
  }).filter(({list})=>list.length>0);
- return <div className="storefront"><ComboOfferShowcase/>{!hidden.includes('categories')&&<FeaturedCategories/>}{!hidden.includes('top-selling')&&<TopSellingSection products={products}/>} {sections.map(({slug,list},i)=><ProductCarouselSection key={slug} title={titles[slug]||categories.find(c=>c.slug===slug)?.name||slug} viewAllHref={'/collections/'+slug} products={list} direction={i%2?'right':'left'}/>)}<RotiMakerSection/><BrandCarousel/><TestimonialsSection/></div>;
+ return <div className="storefront"><ComboOfferShowcase/>{!hidden.includes('categories')&&<FeaturedCategories/>}{!hidden.includes('top-selling')&&<TopSellingSection products={products}/>}<OfferZoneSection products={products}/>{sections.map(({slug,list},i)=><ProductCarouselSection key={slug} title={titles[slug]||categories.find(c=>c.slug===slug)?.name||slug} viewAllHref={'/collections/'+slug} products={list} direction={i%2?'right':'left'}/>)}<RotiMakerSection/><BrandCarousel/><TestimonialsSection/></div>;
 }

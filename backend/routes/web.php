@@ -23,7 +23,7 @@ Route::prefix('api')->group(function() {
         Route::get('me',[AuthController::class,'user']); Route::post('logout',[AuthController::class,'logout']);
         Route::post('password',[AuthController::class,'changePassword'])->middleware('throttle:5,1');
         Route::get('products',[ProductController::class,'index']); Route::post('products',[ProductController::class,'save']);
-        Route::get('combo-offers',[ComboOfferController::class,'adminIndex']); Route::post('combo-offers',[ComboOfferController::class,'store']); Route::put('combo-offers/{id}',[ComboOfferController::class,'update']);
+        Route::get('combo-offers',[ComboOfferController::class,'adminIndex']); Route::post('combo-offers',[ComboOfferController::class,'store']); Route::put('combo-offers/{id}',[ComboOfferController::class,'update']); Route::delete('combo-offers/{id}',[ComboOfferController::class,'destroy']);
         Route::get('products/{id}',[ProductController::class,'detail']); Route::put('products/{id}',[ProductController::class,'save']);
         Route::post('products/{id}/action',[ProductController::class,'action']); Route::post('images',[ProductController::class,'upload']);
         Route::get('inventory',[InventoryController::class,'index']); Route::get('inventory/history',[InventoryController::class,'history']);

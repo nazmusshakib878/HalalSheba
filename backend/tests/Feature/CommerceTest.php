@@ -72,6 +72,36 @@ class CommerceTest extends TestCase {
         $this->assertDatabaseHas('products',['id'=>$id,'active'=>false,'deleted_at'=>null]);
         $this->postJson('/api/admin/products/'.$id.'/action',['action'=>'duplicate'])->assertOk()->assertJsonPath('variants.0.physical',0);
     }
+    public function test_admin_can_configure_free_delivery_for_one_variant_and_catalog_exposes_it():void {
+        [,$v,$cat]=$this->fixture();$this->actingAs(User::factory()->create());
+        $data=['name'=>'Comb Honey','slug'=>'comb-honey','category_id'=>$cat,'features'=>[],'images'=>[],'tags'=>[],'active'=>true,'variants'=>[
+            ['name'=>'500g','sku'=>'COMB-HONEY-500','price'=>35000,'cost'=>20000,'low_stock_threshold'=>5,'free_delivery'=>false],
+            ['name'=>'1kg','sku'=>'COMB-HONEY-1KG','price'=>65000,'cost'=>40000,'low_stock_threshold'=>5,'free_delivery'=>true],
+        ]];
+        $saved=$this->postJson('/api/admin/products',$data)->assertOk();
+        $this->assertFalse($saved->json('variants.0.free_delivery'));
+        $this->assertTrue($saved->json('variants.1.free_delivery'));
+        $catalog=$this->getJson('/api/catalog')->assertOk();
+        $product=collect($catalog->json('products'))->firstWhere('name','Comb Honey');
+        $this->assertFalse($product['variants'][0]['freeDelivery']);
+        $this->assertTrue($product['variants'][1]['freeDelivery']);
+    }
+
+    public function test_free_delivery_only_applies_when_order_contains_a_qualifying_variant():void {
+        [$product,$freeVariant]=$this->fixture();
+        $regularVariant=DB::table('variants')->insertGetId(['product_id'=>$product,'name'=>'500g','sku'=>'OIL-500','price'=>20000,'cost'=>12000,'physical'=>20]);
+        DB::table('variants')->where('id',$freeVariant)->update(['free_delivery'=>true]);
+        DB::table('settings')->insert(['key'=>'delivery','value'=>json_encode(['dhaka'=>6000,'outside'=>12000,'districts'=>['Dhaka'=>6000,'Satkhira'=>12000],'free_above'=>null])]);
+
+        $regular=$this->order($regularVariant);$regular['items'][0]['quantity']=1;
+        $this->postJson('/api/quote',$regular)->assertOk()->assertJsonPath('delivery_charge',6000);
+
+        $qualified=$this->order($freeVariant);$qualified['items'][0]['quantity']=1;
+        $qualified['district']='Satkhira';
+        $this->postJson('/api/quote',$qualified)->assertOk()->assertJsonPath('delivery_charge',0);
+        $qualified['items'][]=['variant_id'=>$regularVariant,'quantity'=>1];
+        $this->postJson('/api/orders',$qualified)->assertOk()->assertJsonPath('delivery_charge',0)->assertJsonPath('total',53000);
+    }
     public function test_quote_does_not_consume_coupon_or_stock():void {
         [,$v]=$this->fixture();DB::table('coupons')->insert(['code'=>'SAVE10','type'=>'percent','value'=>10,'usage_limit'=>1]);
         $d=$this->order($v);$d['coupon']='SAVE10';$this->postJson('/api/quote',$d)->assertOk()->assertJsonPath('discount',9900);
