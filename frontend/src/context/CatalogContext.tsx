@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import type { Product, Category } from '@/data/catalog';
+import type { Product, Category, ComboOffer } from '@/data/catalog';
 import { sortProductVariants, repairProductImages } from '@/data/catalog';
 
 export interface CatalogData {
   products: Product[];
   categories: Category[];
   settings: Record<string, Record<string, unknown>>;
+  comboOffers: ComboOffer[];
   unavailable?: boolean;
 }
 
@@ -21,6 +22,7 @@ const Context = createContext<CatalogContextValue>({
   products: [],
   categories: [],
   settings: {},
+  comboOffers: [],
   PRODUCTS: [],
   CATEGORIES: [],
   refreshCatalog: async () => {},
@@ -60,11 +62,12 @@ export function CatalogProvider({
       });
       if (res.ok) {
         const json = await res.json();
-        if (json && Array.isArray(json.products) && json.products.length > 0) {
+        if (json && Array.isArray(json.products)) {
           setData((prev) => ({
             products: sortProductVariants(repairProductImages(json.products)),
-            categories: Array.isArray(json.categories) && json.categories.length > 0 ? json.categories : prev.categories,
+            categories: Array.isArray(json.categories) ? json.categories : prev.categories,
             settings: json.settings || prev.settings,
+            comboOffers: Array.isArray(json.comboOffers) ? json.comboOffers : prev.comboOffers,
             unavailable: false,
           }));
         }

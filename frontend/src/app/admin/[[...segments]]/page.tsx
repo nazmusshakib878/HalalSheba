@@ -8,6 +8,7 @@ import { Orders, OrderDetail } from '@/components/admin/Orders';
 import { Management } from '@/components/admin/Management';
 import { Settings } from '@/components/admin/Settings';
 import { Account } from '@/components/admin/Account';
+import { ComboOffers } from '@/components/admin/ComboOffers';
 
 export default function AdminPage() {
   const { segments = [] } = useParams<{ segments: string[] }>();
@@ -19,6 +20,7 @@ export default function AdminPage() {
   else if (section === 'inventory') content = <Inventory />;
   else if (section === 'orders') content = id ? <OrderDetail id={id} /> : <Orders />;
   else if (section === 'settings') content = <Settings />;
+  else if (section === 'combo-offers') content = <ComboOffers />;
   else if (section === 'account') content = <Account />;
   else if (['categories', 'brands', 'customers', 'coupons', 'audit', 'reviews'].includes(section)) {
     content = <Management key={section} section={section} />;

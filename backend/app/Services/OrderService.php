@@ -10,23 +10,69 @@ class OrderService {
     ];
 
     public function create(array $d, bool $isAdmin = false, bool $isQuote = false): object {
+        if (!$isQuote && !empty($d['idempotency_key'])) {
+            $existing = DB::table('orders')->where('idempotency_key', $d['idempotency_key'])->first();
+            if ($existing) return $existing;
+        }
         $subtotal = 0;
+        $payableSubtotal = 0;
+        $comboDiscount = 0;
         $items = [];
         foreach ($d['items'] as $item) {
+            $qty = (int)$item['quantity'];
+            abort_unless($qty > 0, 422, 'Quantity must be positive.');
+
+            if (isset($item['combo_offer_id'])) {
+                $combo = DB::table('combo_offers')->where('id', $item['combo_offer_id'])->where('active', true)->first();
+                abort_unless($combo, 422, 'Combo offer is no longer available. Please refresh your cart.');
+                $components = DB::table('combo_offer_items as ci')
+                    ->join('variants as v', 'v.id', '=', 'ci.variant_id')
+                    ->join('products as p', 'p.id', '=', 'v.product_id')
+                    ->where('ci.combo_offer_id', $combo->id)
+                    ->where('v.active', true)->where('p.active', true)->whereNull('p.deleted_at')
+                    ->select('ci.quantity as component_quantity', 'v.*', 'p.name as product_name', 'p.slug as product_slug', 'p.legacy as product_legacy')
+                    ->get();
+                $savedComponentCount = DB::table('combo_offer_items')->where('combo_offer_id', $combo->id)->count();
+                abort_unless($savedComponentCount >= 2 && $components->count() === $savedComponentCount, 422, 'Combo offer no longer has all required items.');
+
+                $componentTotal = 0;
+                foreach ($components as $v) {
+                    $componentQty = (int)$v->component_quantity * $qty;
+                    $legacy = json_decode($v->product_legacy ?? '{}', true) ?: [];
+                    $minimum = (int)($legacy['minimum_order_quantity'] ?? ($v->product_slug === 'satkhira-aam' ? 5 : 1));
+                    abort_if($componentQty < $minimum, 422, "Minimum order quantity for {$v->name} is {$minimum}.");
+                    $lineTotal = (int)$v->price * $componentQty;
+                    $subtotal += $lineTotal;
+                    $componentTotal += $lineTotal;
+                    $items[] = [
+                        'variant' => $v,
+                        'quantity' => $componentQty,
+                        'combo_offer_id' => (int)$combo->id,
+                        'combo_offer_name' => $combo->name,
+                        'combo_offer_updated_at' => $combo->updated_at,
+                    ];
+                }
+                $comboPrice = (int)$combo->price * $qty;
+                abort_if($comboPrice > $componentTotal, 422, 'Combo prices have changed. Please refresh your cart.');
+                $payableSubtotal += $comboPrice;
+                $comboDiscount += $componentTotal - $comboPrice;
+                continue;
+            }
+
             $v = DB::table('variants')->where('id', $item['variant_id'])->where('active', true)->first();
             if (!$v) {
                 $v = DB::table('variants')->where('product_id', $item['variant_id'])->where('active', true)->first();
             }
             abort_unless($v, 422, 'Product variant unavailable.');
-            $qty = (int)$item['quantity'];
-            abort_unless($qty > 0, 422, 'Quantity must be positive.');
             $product = DB::table('products')->where('id', $v->product_id)->where('active', true)->whereNull('deleted_at')->first();
             abort_unless($product, 422, 'Product unavailable.');
             $legacy = json_decode($product->legacy ?? '{}', true) ?: [];
             $minimum = (int)($legacy['minimum_order_quantity'] ?? ($product->slug === 'satkhira-aam' ? 5 : 1));
             abort_if($qty < $minimum, 422, "Minimum order quantity for {$v->name} is {$minimum}.");
-            $subtotal += $v->price * $qty;
-            $items[] = ['variant' => $v, 'quantity' => $qty];
+            $lineTotal = (int)$v->price * $qty;
+            $subtotal += $lineTotal;
+            $payableSubtotal += $lineTotal;
+            $items[] = ['variant' => $v, 'quantity' => $qty, 'combo_offer_id' => null, 'combo_offer_name' => null];
         }
 
         // Calculate delivery charge from settings
@@ -39,7 +85,7 @@ class OrderService {
         $isDhaka = strcasecmp($district, 'Dhaka') === 0;
         $deliveryCharge = $deliverySettings['districts'][$district] ?? ($isDhaka ? $dhakaFee : $outsideFee);
 
-        if ($freeAbove !== null && $freeAbove > 0 && $subtotal >= $freeAbove) {
+        if ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove) {
             $deliveryCharge = 0;
         }
 
@@ -52,47 +98,73 @@ class OrderService {
             if ($coupon) {
                 $expired = $coupon->expires_at && strtotime($coupon->expires_at) < time();
                 $limitReached = $coupon->usage_limit !== null && $coupon->used >= $coupon->usage_limit;
-                $minMet = $subtotal >= ($coupon->minimum ?? 0);
+                $minMet = $payableSubtotal >= ($coupon->minimum ?? 0);
                 if (!$expired && !$limitReached && $minMet) {
                     $couponId = $coupon->id;
                     if ($coupon->type === 'free_delivery') {
                         $deliveryCharge = 0;
                     } elseif ($coupon->type === 'percent') {
-                        $discount = (int)round($subtotal * ($coupon->value / 100));
+                        $discount = (int)round($payableSubtotal * ($coupon->value / 100));
                     } elseif ($coupon->type === 'fixed') {
-                        $discount = min($subtotal, (int)$coupon->value);
+                        $discount = min($payableSubtotal, (int)$coupon->value);
                     }
                 }
             }
         }
 
-        $total = max(0, $subtotal - $discount + $deliveryCharge);
+        $storedDiscount = $comboDiscount + $discount;
+        $total = max(0, $payableSubtotal - $discount + $deliveryCharge);
+
+        if ($isQuote && !$isAdmin) {
+            $requestedByVariant = [];
+            foreach ($items as $item) {
+                $variantId = (int)$item['variant']->id;
+                $requestedByVariant[$variantId] = ($requestedByVariant[$variantId] ?? 0) + (int)$item['quantity'];
+            }
+            foreach ($requestedByVariant as $variantId => $quantity) {
+                $variant = DB::table('variants')->where('id', $variantId)->where('active', true)->first();
+                abort_unless($variant, 422, 'Product variant unavailable.');
+                abort_if(max(0, (int)$variant->physical - (int)$variant->reserved) < $quantity, 422, "Insufficient stock for {$variant->name}.");
+            }
+        }
 
         if ($isQuote) {
             return (object)[
                 'reference' => (string)\Illuminate\Support\Str::uuid(),
                 'status' => 'quote',
-                'subtotal' => $subtotal,
+                'subtotal' => $payableSubtotal,
                 'discount' => $discount,
+                'combo_discount' => $comboDiscount,
+                'gross_subtotal' => $subtotal,
                 'delivery_charge' => $deliveryCharge,
                 'total' => $total,
                 'created_at' => now()->toIso8601String(),
             ];
         }
 
-        return DB::transaction(function() use ($d, $items, $subtotal, $discount, $deliveryCharge, $total, $couponId, $isAdmin) {
+        return DB::transaction(function() use ($d, $items, $subtotal, $storedDiscount, $deliveryCharge, $total, $couponId, $isAdmin) {
             $idempotencyKey = $d['idempotency_key'] ?? (string)\Illuminate\Support\Str::uuid();
             $existing = DB::table('orders')->where('idempotency_key', $idempotencyKey)->first();
             if ($existing) return $existing;
             $lockedItems = [];
+            $lockedCombos = [];
+            $lockedQuantities = [];
             foreach ($items as $i) {
+                if (!empty($i['combo_offer_id']) && !isset($lockedCombos[$i['combo_offer_id']])) {
+                    $combo = DB::table('combo_offers')->where('id', $i['combo_offer_id'])->lockForUpdate()->first();
+                    abort_unless($combo && $combo->active && $combo->updated_at === $i['combo_offer_updated_at'], 422, 'Combo offer changed. Please refresh your cart.');
+                    $lockedCombos[$i['combo_offer_id']] = true;
+                }
                 $v = DB::table('variants')->where('id', $i['variant']->id)->lockForUpdate()->first();
                 abort_unless($v && $v->active, 422, 'Product variant unavailable.');
+                abort_if((int)$v->price !== (int)$i['variant']->price, 422, 'Product prices changed. Please refresh your cart.');
                 if (!$isAdmin) {
                     $available = max(0, (int)($v->physical - $v->reserved));
-                    abort_if($available < $i['quantity'], 422, "Insufficient stock for {$v->name}.");
+                    $requested = ($lockedQuantities[$v->id] ?? 0) + (int)$i['quantity'];
+                    abort_if($available < $requested, 422, "Insufficient stock for {$v->name}.");
+                    $lockedQuantities[$v->id] = $requested;
                 }
-                $lockedItems[] = ['variant' => $v, 'quantity' => $i['quantity']];
+                $lockedItems[] = [...$i, 'variant' => $v];
             }
             $items = $lockedItems;
             // Find or create customer
@@ -134,7 +206,7 @@ class OrderService {
                 'recipient_phone' => $d['recipient_phone'] ?? null,
                 'note' => $d['note'] ?? null,
                 'subtotal' => $subtotal,
-                'discount' => $discount,
+                'discount' => $storedDiscount,
                 'delivery_charge' => $deliveryCharge,
                 'delivery_cost' => 0,
                 'total' => $total,
@@ -158,6 +230,8 @@ class OrderService {
                     'quantity' => $qty,
                     'price' => $v->price,
                     'cost' => $v->cost ?? 0,
+                    'combo_offer_id' => $i['combo_offer_id'] ?? null,
+                    'combo_offer_name' => $i['combo_offer_name'] ?? null,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);

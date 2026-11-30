@@ -768,6 +768,7 @@ export function OrderDetail({ id }: { id: string }) {
                   <td style={{ textAlign: 'center', color: '#64748b' }}>{idx + 1}</td>
                   <td>
                     <strong style={{ color: '#0f172a', fontSize: 14 }}>{item.name}</strong>
+                    {item.combo_offer_name && <div className="muted">Combo: {item.combo_offer_name}</div>}
                   </td>
                   <td style={{ color: '#475569', fontSize: 13 }}>{item.variant || 'Standard'}</td>
                   <td style={{ textAlign: 'center', fontWeight: 700, fontSize: 14 }}>{item.quantity}</td>

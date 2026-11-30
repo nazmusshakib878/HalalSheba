@@ -6,6 +6,7 @@ import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatTakaDecimals } from "@/data/catalog";
+import { toOrderItemPayload, cartLineId } from "@/lib/combo-cart.mjs";
 import { CustomerOrder, useStore } from "@/context/StoreContext";
 import { SafeImage } from "@/components/SafeImage";
 import { UserIcon } from "@/components/Icons";
@@ -135,7 +136,7 @@ function BkashIcon({ className = "h-6 w-6" }: { className?: string }) {
 function CheckoutInner() {
   const {PRODUCTS,settings}=useCatalog();
   const [submitting,setSubmitting]=useState(false);
-  const [quote,setQuote]=useState<{discount:number;delivery_charge:number;total:number}|null>(null);
+  const [quote,setQuote]=useState<{discount:number;combo_discount:number;delivery_charge:number;total:number}|null>(null);
   const searchParams = useSearchParams();
   const buyNowSlug = searchParams.get("buyNow");
   const buyNowSize = searchParams.get("size");
@@ -225,7 +226,7 @@ function CheckoutInner() {
   const handleApplyCoupon=async(e:React.FormEvent)=>{
     e.preventDefault();
     if (!district) { showToast("অনুগ্রহ করে প্রথমে আপনার জেলা সিলেক্ট করুন", "info"); return; }
-    try {const result=await api<{discount:number;delivery_charge:number;total:number}>('quote',{method:'POST',body:JSON.stringify({idempotency_key:crypto.randomUUID(),name:customerName||'Guest',phone:phone||'01000000000',address:address||'Checkout estimate',district,payment_method:'cod',coupon:couponCode.trim().toUpperCase(),items:checkoutItems.map(i=>({variant_id:i.variantId || i.productId,quantity:i.quantity}))})});setQuote(result);setAppliedPromo(couponCode.trim().toUpperCase());showToast('Coupon applied.');}catch(e){setQuote(null);setAppliedPromo(null);showToast((e as Error).message,'error');}
+    try {const result=await api<{discount:number;combo_discount:number;delivery_charge:number;total:number}>('quote',{method:'POST',body:JSON.stringify({idempotency_key:crypto.randomUUID(),name:customerName||'Guest',phone:phone||'01000000000',address:address||'Checkout estimate',district,payment_method:'cod',coupon:couponCode.trim().toUpperCase(),items:checkoutItems.map(toOrderItemPayload)})});setQuote(result);setAppliedPromo(couponCode.trim().toUpperCase());showToast('Coupon applied.');}catch(e){setQuote(null);setAppliedPromo(null);showToast((e as Error).message,'error');}
   };
   const handleItemQtyChange = (productId: number, newQty: number) => {
     if (buyNowProduct) {
@@ -512,7 +513,7 @@ function CheckoutInner() {
             <div className="space-y-2.5">
               {checkoutItems.map((item) => (
                 <div
-                  key={item.variantId || item.productId}
+                  key={cartLineId(item)}
                   className="rounded-lg border border-gray-200 bg-white p-3 sm:p-4 flex items-center justify-between gap-3 shadow-2xs"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -533,7 +534,7 @@ function CheckoutInner() {
                           <div className="inline-flex items-center rounded border border-gray-200 bg-gray-50">
                             <button
                               type="button"
-                              onClick={() => handleItemQtyChange(item.variantId || item.productId, Math.max(item.slug === "satkhira-aam" ? 5 : 1, item.quantity - 1))}
+                              onClick={() => handleItemQtyChange(cartLineId(item), Math.max(item.slug === "satkhira-aam" ? 5 : 1, item.quantity - 1))}
                               className="h-6 w-6 flex items-center justify-center text-gray-600 hover:bg-gray-200 cursor-pointer text-xs"
                             >
                               -
@@ -543,16 +544,17 @@ function CheckoutInner() {
                             </span>
                             <button
                               type="button"
-                              onClick={() => handleItemQtyChange(item.variantId || item.productId, item.quantity + 1)}
+                              onClick={() => handleItemQtyChange(cartLineId(item), item.quantity + 1)}
                               className="h-6 w-6 flex items-center justify-center text-gray-600 hover:bg-gray-200 cursor-pointer text-xs"
                             >
                               +
                             </button>
                           </div>
                         </div>
-                        <span className="font-bold text-gray-800">
-                          {formatTakaDecimals(item.price * item.quantity)}
-                        </span>
+                        <div className="text-right">
+                          <span className="block font-bold text-gray-800">{formatTakaDecimals(item.price * item.quantity)}</span>
+                          {item.comboOfferId && item.regularPrice !== undefined && item.regularPrice > item.price && <span className="block text-[10px] text-emerald-700">Save {formatTakaDecimals((item.regularPrice - item.price) * item.quantity)}</span>}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -560,7 +562,7 @@ function CheckoutInner() {
                   {/* Red Delete Button */}
                   <button
                     type="button"
-                    onClick={() => handleItemRemove(item.variantId || item.productId)}
+                    onClick={() => handleItemRemove(cartLineId(item))}
                     aria-label={`Remove ${item.name}`}
                     className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors cursor-pointer shrink-0"
                   >

@@ -7,6 +7,7 @@ import { useCatalog } from "@/context/CatalogContext";
 import { formatTaka, formatTakaDecimals } from "@/data/catalog";
 import { SafeImage } from "@/components/SafeImage";
 import { CloseIcon } from "@/components/Icons";
+import { cartLineId } from "@/lib/combo-cart.mjs";
 
 export function CartDrawer() {
   const { settings } = useCatalog();
@@ -98,9 +99,9 @@ export function CartDrawer() {
           ) : (
             <div className="divide-y divide-gray-100">
               {cart.map((item) => (
-                <div key={item.variantId || item.productId} className="flex gap-3.5 py-3.5">
+                <div key={cartLineId(item)} className="flex gap-3.5 py-3.5">
                   <Link
-                    href={`/products/${item.slug}`}
+                    href={item.comboOfferId ? '/#combo-offers' : `/products/${item.slug}`}
                     onClick={closeCart}
                     className="h-[70px] w-[70px] shrink-0 rounded-md border border-gray-200 bg-white overflow-hidden"
                   >
@@ -114,7 +115,7 @@ export function CartDrawer() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={`/products/${item.slug}`}
+                        href={item.comboOfferId ? '/#combo-offers' : `/products/${item.slug}`}
                         onClick={closeCart}
                         className="text-[13.5px] font-semibold text-[#222831] hover:text-[#f48721] line-clamp-2 leading-snug"
                       >
@@ -122,7 +123,7 @@ export function CartDrawer() {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => removeFromCart(item.variantId || item.productId)}
+                        onClick={() => removeFromCart(cartLineId(item))}
                         aria-label={`Remove ${item.name}`}
                         className="text-gray-400 hover:text-red-500 p-0.5 shrink-0 cursor-pointer"
                       >
@@ -134,6 +135,9 @@ export function CartDrawer() {
                       <span className="text-[13px] font-bold text-[#f48721]">
                         {formatTaka(item.price)}
                       </span>
+                      {item.comboOfferId && item.regularPrice && item.regularPrice > item.price && (
+                        <span className="text-[11px] text-gray-500 line-through">{formatTaka(item.regularPrice)}</span>
+                      )}
                       {item.weight && (
                         <span className="text-[11px] text-gray-500 font-medium">
                           ({item.weight})
@@ -146,7 +150,7 @@ export function CartDrawer() {
                         <button
                           type="button"
                           onClick={() =>
-                            updateQuantity(item.variantId || item.productId, item.quantity - 1)
+                            updateQuantity(cartLineId(item), item.quantity - 1)
                           }
                           aria-label="Decrease quantity"
                           className="h-7 w-7 flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer"
@@ -159,7 +163,7 @@ export function CartDrawer() {
                         <button
                           type="button"
                           onClick={() =>
-                            updateQuantity(item.variantId || item.productId, item.quantity + 1)
+                            updateQuantity(cartLineId(item), item.quantity + 1)
                           }
                           aria-label="Increase quantity"
                           className="h-7 w-7 flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer"

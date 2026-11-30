@@ -55,6 +55,7 @@ export const getCatalog = cache(async (): Promise<CatalogData> => {
           products: sortProductVariants(repairProductImages(merged.products)),
           categories: merged.categories,
           settings: data.settings || {},
+          comboOffers: Array.isArray(data.comboOffers) ? data.comboOffers : [],
           unavailable: false,
         };
         if (CACHE_TTL_MS > 0) {
@@ -74,6 +75,7 @@ export const getCatalog = cache(async (): Promise<CatalogData> => {
     products: sortProductVariants(repairProductImages(mergedFallback.products)),
     categories: mergedFallback.categories,
     settings: {},
+    comboOffers: [],
     unavailable: false,
   };
   // Do not lock memoryCache on fallback so next request retries backend immediately

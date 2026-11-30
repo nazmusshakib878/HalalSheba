@@ -104,6 +104,14 @@ class CommerceTest extends TestCase {
         $this->assertDatabaseHas('variants',['id'=>$v,'physical'=>1,'reserved'=>1]);
     }
 
+    public function test_retry_with_same_idempotency_key_succeeds_even_when_order_reserved_last_stock():void {
+        [, $v]=$this->fixture();DB::table('variants')->where('id',$v)->update(['physical'=>1]);
+        $d=$this->order($v);$d['items'][0]['quantity']=1;
+        $first=$this->postJson('/api/orders',$d)->assertOk();
+        $this->postJson('/api/orders',$d)->assertOk()->assertJsonPath('reference',$first->json('reference'));
+        $this->assertDatabaseCount('orders',1);
+    }
+
     public function test_order_lines_keep_variant_unit_price_quantity_and_line_total():void {
         [$p,$v]=$this->fixture();DB::table('products')->where('id',$p)->update(['name'=>'চুইঝাল']);
         DB::table('variants')->where('id',$v)->update(['name'=>'চিকন','price'=>80000]);

@@ -8,9 +8,10 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { Product } from "@/data/catalog";
+import { Product, ComboOffer } from "@/data/catalog";
 import {useCatalog} from "@/context/CatalogContext";
 import {api} from "@/lib/api";
+import { cartLineId, toOrderItemPayload } from "@/lib/combo-cart.mjs";
 
 export interface CartItem {
   productId: number;
@@ -22,6 +23,7 @@ export interface CartItem {
   image: string;
   weight?: string;
   quantity: number;
+  comboOfferId?: number;
 }
 
 export interface CustomerOrder {
@@ -78,6 +80,7 @@ interface StoreContextValue {
   openCart: () => void;
   closeCart: () => void;
   addToCart: (product: Product, quantity?: number, openDrawer?: boolean) => void;
+  addComboOfferToCart: (offer: ComboOffer, quantity?: number, openDrawer?: boolean) => void;
   removeFromCart: (variantId: number) => void;
   updateQuantity: (variantId: number, quantity: number) => void;
   clearCart: () => void;
@@ -100,7 +103,7 @@ const STORAGE_KEY = "halalsheba_store_v1";
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const {PRODUCTS}=useCatalog();
+  const {PRODUCTS,comboOffers}=useCatalog();
   const [hydrated, setHydrated] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<number[]>([]);
@@ -149,6 +152,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart((prevCart) => {
       let changed = false;
       const updated = prevCart.map((item) => {
+        if (item.comboOfferId) {
+          const offer = comboOffers.find((entry) => entry.id === item.comboOfferId);
+          if (!offer) return item;
+          if (offer.price === item.price && offer.regularPrice === item.regularPrice && offer.name === item.name && offer.image === item.image) return item;
+          changed = true;
+          return { ...item, price: offer.price, regularPrice: offer.regularPrice, name: offer.name, image: offer.image };
+        }
         const product = PRODUCTS.find((p) => p.id === item.productId || p.slug === item.slug);
         if (!product) return item;
         const variant = product.variants?.find((v) => v.id === item.variantId) || product.variants?.[0];
@@ -178,7 +188,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       return changed ? updated : prevCart;
     });
-  }, [hydrated, PRODUCTS]);
+  }, [hydrated, PRODUCTS, comboOffers]);
 
   const showToast = useCallback(
     (text: string, type: "success" | "info" | "error" = "success") => {
@@ -244,12 +254,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const addComboOfferToCart = useCallback((offer: ComboOffer, quantity = 1, openDrawer = true) => {
+    if (!offer.inStock) { showToast('This combo is currently out of stock.', 'error'); return; }
+    if (quantity < 1) return;
+    const id = -offer.id;
+    setCart((prev) => {
+      const existing = prev.find((item) => item.comboOfferId === offer.id);
+      if (existing) return prev.map((item) => item.comboOfferId === offer.id ? { ...item, quantity: item.quantity + quantity } : item);
+      return [...prev, {
+        productId: id,
+        comboOfferId: offer.id,
+        slug: offer.slug,
+        name: offer.name,
+        price: offer.price,
+        regularPrice: offer.regularPrice,
+        image: offer.image,
+        weight: `${offer.items.length} products`,
+        quantity,
+      }];
+    });
+    showToast('Combo added to cart.');
+    if (openDrawer) setIsCartOpen(true);
+  }, [showToast]);
+
   const removeFromCart = useCallback((id: number) => {
-    setCart((prev) => prev.filter((item) => (item.variantId || item.productId) !== id));
+    setCart((prev) => prev.filter((item) => cartLineId(item) !== id));
   }, []);
 
   const updateQuantity = useCallback((id: number, quantity: number) => {
-    const item = cart.find((entry) => (entry.variantId || entry.productId) === id);
+    const item = cart.find((entry) => cartLineId(entry) === id);
     const minimum = item?.slug === "satkhira-aam" ? 5 : 1;
     if (quantity > 0 && quantity < minimum) { showToast(`Minimum order quantity is ${minimum} kg.`, "error"); return; }
     if (quantity <= 0) {
@@ -258,7 +291,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     setCart((prev) =>
       prev.map((item) =>
-        (item.variantId || item.productId) === id ? { ...item, quantity } : item
+        cartLineId(item) === id ? { ...item, quantity } : item
       )
     );
   }, [cart, showToast]);
@@ -296,7 +329,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         idempotency_key:key,name:orderData.customerName,phone:orderData.phone,address:orderData.address,
         district:orderData.district || (orderData.area==='inside-dhaka'?'Dhaka':orderData.address.split(',').at(-1)?.trim()||'Outside Dhaka'),
         order_for:orderData.orderFor ?? 'self',recipient_name:orderData.recipientName,recipient_phone:orderData.recipientPhone,
-        source:'web',payment_method:orderData.paymentMethod,bkash_sender_number:orderData.bkashSenderNumber,bkash_trxid:orderData.bkashTrxId,advance_amount:Math.round((orderData.advanceAmount ?? 0)*100),note:orderData.note,coupon:orderData.coupon,items:orderData.items.map(i=>({variant_id:i.variantId || i.productId,quantity:i.quantity}))
+        source:'web',payment_method:orderData.paymentMethod,bkash_sender_number:orderData.bkashSenderNumber,bkash_trxid:orderData.bkashTrxId,advance_amount:Math.round((orderData.advanceAmount ?? 0)*100),note:orderData.note,coupon:orderData.coupon,items:orderData.items.map(toOrderItemPayload)
       })});
       sessionStorage.removeItem('checkout-request-key');
       sessionStorage.removeItem('checkout-request-data');
@@ -360,6 +393,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       openCart,
       closeCart,
       addToCart,
+      addComboOfferToCart,
       removeFromCart,
       updateQuantity,
       clearCart,
@@ -385,6 +419,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       openCart,
       closeCart,
       addToCart,
+      addComboOfferToCart,
       removeFromCart,
       updateQuantity,
       clearCart,

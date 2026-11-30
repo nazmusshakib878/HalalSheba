@@ -81,6 +81,30 @@ export interface Product {
   origin: string;
 }
 
+export interface ComboOfferItem {
+  variantId: number;
+  productId: number;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  price: number;
+  available: number;
+}
+
+export interface ComboOffer {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  price: number;
+  regularPrice: number;
+  image: string;
+  active: boolean;
+  featured: boolean;
+  inStock: boolean;
+  items: ComboOfferItem[];
+}
+
 // Variants arrive from the API in database order, which is not always
 // small → large (e.g. mustard oil listed ৫ লিটার before ১ লিটার, so "Add to
 // Cart" with no size picked added the expensive ৫ লিটার variant). Sort each

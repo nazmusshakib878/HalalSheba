@@ -1,0 +1,186 @@
+"use client";
+
+import { useMemo, useState } from 'react';
+import { api } from '@/lib/api';
+import { notifyCatalogUpdated } from '@/context/CatalogContext';
+import { buildComboOfferPayload } from '@/lib/combo-promotion.mjs';
+import { money, Notice, Table, useData } from './shared';
+import type { Row } from './Products';
+
+type ComboItemForm = { variant_id: number | ''; quantity: number };
+type ComboForm = { name: string; description: string; price: string; image: string; active: boolean; featured: boolean; items: ComboItemForm[] };
+
+const blankForm = (): ComboForm => ({ name: '', description: '', price: '', image: '', active: true, featured: true, items: [{ variant_id: '', quantity: 1 }, { variant_id: '', quantity: 1 }] });
+
+export function ComboOffers() {
+  const offers = useData<Row[]>('admin/combo-offers');
+  const products = useData<Row[]>('admin/products');
+  const [form, setForm] = useState<ComboForm>(blankForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
+
+  const variants = useMemo(() => (products.data ?? []).filter((product) => product.active && !product.deleted_at)
+    .flatMap((product) => (product.variants ?? []).filter((variant: Row) => variant.active).map((variant: Row) => ({
+      id: Number(variant.id),
+      productName: String(product.name),
+      name: String(variant.name),
+      price: Number(variant.price),
+      available: Math.max(0, Number(variant.physical ?? 0) - Number(variant.reserved ?? 0)),
+      label: `${product.name} · ${variant.name} — ${money(Number(variant.price))}`,
+    }))), [products.data]);
+
+  const componentTotal = form.items.reduce((sum, item) => {
+    const variant = variants.find((entry) => entry.id === Number(item.variant_id));
+    return sum + (variant?.price ?? 0) * Math.max(0, Number(item.quantity) || 0);
+  }, 0);
+  const savings = componentTotal - Math.round((Number(form.price) || 0) * 100);
+
+  const resetForm = () => { setEditingId(null); setForm(blankForm()); };
+  const editOffer = (offer: Row) => {
+    setEditingId(Number(offer.id));
+    setForm({
+      name: offer.name,
+      description: offer.description ?? '',
+      price: String(Number(offer.price) / 100),
+      image: offer.image ?? '',
+      active: Boolean(offer.active),
+      featured: Boolean(offer.featured),
+      items: offer.items.map((item: Row) => ({ variant_id: Number(item.variant_id), quantity: Number(item.quantity) })),
+    });
+    setMessage('');
+  };
+
+  const uploadImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setIsError(true); setMessage('Choose a JPG, PNG or WebP image.'); return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setIsError(true); setMessage('Combo image must be 5 MB or smaller.'); return;
+    }
+    setImageBusy(true); setMessage('');
+    try {
+      const body = new FormData();
+      body.append('image', file);
+      const result = await api<{ url: string }>('admin/images', { method: 'POST', body });
+      setForm((current) => ({ ...current, image: result.url }));
+      setIsError(false); setMessage('Campaign image uploaded. Save the combo to publish it.');
+    } catch (error) {
+      setIsError(true); setMessage((error as Error).message);
+    } finally { setImageBusy(false); }
+  };
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMessage('');
+    const ids = form.items.map((item) => Number(item.variant_id));
+    if (ids.some((id) => !id) || new Set(ids).size !== ids.length) {
+      setIsError(true); setMessage('Choose a different active product variant for each combo item.'); return;
+    }
+    if (Number(form.price) <= 0 || Math.round(Number(form.price) * 100) > componentTotal) {
+      setIsError(true); setMessage('Combo price must be positive and no higher than the current item total.'); return;
+    }
+    setBusy(true);
+    try {
+      await api(`admin/combo-offers${editingId ? `/${editingId}` : ''}`, {
+        method: editingId ? 'PUT' : 'POST',
+        body: JSON.stringify(buildComboOfferPayload(form)),
+      });
+      notifyCatalogUpdated();
+      await offers.reload();
+      setIsError(false); setMessage(editingId ? 'Combo offer updated.' : 'Combo offer created.');
+      resetForm();
+    } catch (error) {
+      setIsError(true); setMessage((error as Error).message);
+    } finally { setBusy(false); }
+  };
+
+  const updateItem = (index: number, patch: Partial<ComboItemForm>) => setForm((current) => ({
+    ...current,
+    items: current.items.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item),
+  }));
+
+  return <>
+    <div className="toolbar">
+      <div><h1>Combo Offers</h1><p className="muted">Build multi-product bundles, set the bundle price, and choose when each offer is live.</p></div>
+      {!editingId && <button type="button" onClick={() => { resetForm(); document.getElementById('combo-offer-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>+ Create combo</button>}
+    </div>
+    <Notice text={message || offers.error || products.error} error={isError || Boolean(offers.error || products.error)} />
+
+    <section className="combo-offer-editor panel" id="combo-offer-editor">
+      <div className="toolbar" style={{ marginTop: 0 }}>
+        <div><h2>{editingId ? 'Edit combo offer' : 'Create a combo offer'}</h2><p className="muted">Choose at least two distinct variants. Customer orders reserve every item in the bundle.</p></div>
+        {editingId && <button type="button" className="secondary" disabled={imageBusy || busy} onClick={resetForm}>Cancel edit</button>}
+      </div>
+      <form onSubmit={submit}>
+        <div className="grid">
+          <label>Offer name<input required maxLength={255} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Honey & Ghee Family Combo" /></label>
+          <label>Combo price (৳)<input required type="number" min="0.01" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>
+          <label className="span-2">Short description<textarea maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="A short description customers will see" /></label>
+        </div>
+
+        <div className="combo-campaign-upload">
+          <div>
+            <h3>Advertisement image</h3>
+            <p className="muted">Use a clear landscape product or combo photo (JPG, PNG or WebP, up to 5 MB).</p>
+            <label className="button secondary combo-image-picker">{imageBusy ? 'Uploading image…' : form.image ? 'Change image' : 'Upload combo image'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" disabled={imageBusy} onChange={(event) => { uploadImage(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+            </label>
+            {form.image && <button type="button" className="danger" onClick={() => setForm({ ...form, image: '' })}>Remove image</button>}
+          </div>
+          <div className="combo-campaign-preview">
+            {form.image ? <img src={form.image} alt="Combo advertisement preview" /> : <span>Preview<br />Your product photo will appear here</span>}
+          </div>
+        </div>
+
+        <div className="combo-item-heading"><h3>Products in this combo</h3><button type="button" className="secondary" onClick={() => setForm({ ...form, items: [...form.items, { variant_id: '', quantity: 1 }] })}>+ Add product</button></div>
+        <div className="combo-item-list">
+          {form.items.map((item, index) => {
+            const chosen = variants.find((variant) => variant.id === Number(item.variant_id));
+            const alreadyChosen = new Set(form.items.filter((_, otherIndex) => otherIndex !== index).map((entry) => Number(entry.variant_id)));
+            return <div className="combo-item-row" key={index}>
+              <label>Product / variant<select required value={item.variant_id} onChange={(event) => updateItem(index, { variant_id: event.target.value ? Number(event.target.value) : '' })}>
+                <option value="">Select a product</option>
+                {variants.map((variant) => <option key={variant.id} value={variant.id} disabled={alreadyChosen.has(variant.id)}>{variant.label}</option>)}
+              </select></label>
+              <label>Quantity<input required type="number" min="1" max="100" value={item.quantity} onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })} /></label>
+              <div className="combo-item-current">{chosen ? `${money(chosen.price)} each` : 'Current price'}</div>
+              {form.items.length > 2 && <button type="button" className="secondary combo-remove-item" onClick={() => setForm({ ...form, items: form.items.filter((_, itemIndex) => itemIndex !== index) })} aria-label="Remove combo product">Remove</button>}
+            </div>;
+          })}
+        </div>
+
+        <div className="combo-price-preview">
+          <span>Current item total <strong>{money(componentTotal)}</strong></span>
+          <span>Customer saves <strong className={savings < 0 ? 'is-invalid' : ''}>{money(Math.max(0, savings))}</strong></span>
+          <div className="combo-publish-controls">
+            <label className="check"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />Publish this combo on the website</label>
+            <label className="check"><input type="checkbox" checked={form.featured} onChange={(event) => setForm({ ...form, featured: event.target.checked })} />Advertise this combo below the header</label>
+          </div>
+        </div>
+        <div className="row" style={{ marginTop: 18 }}><button disabled={busy || imageBusy || variants.length < 2}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Create combo offer'}</button></div>
+      </form>
+    </section>
+
+    <section className="panel">
+      <div className="toolbar" style={{ marginTop: 0 }}><div><h2>Saved offers</h2><p className="muted">Inactive offers stay saved and can be turned on later.</p></div></div>
+      {!offers.data ? <div className="skeleton" /> : <Table headers={['Offer','Included products','Bundle price','Savings','Status','']} empty={offers.data.length === 0}>
+        {offers.data.map((offer) => {
+          const currentTotal = offer.items.reduce((sum: number, item: Row) => sum + Number(item.price) * Number(item.quantity), 0);
+          const saved = currentTotal - Number(offer.price);
+          return <tr key={offer.id}>
+            <td><strong>{offer.name}</strong>{offer.description && <div className="muted">{offer.description}</div>}</td>
+            <td>{offer.items.map((item: Row) => <div key={item.variant_id}>{item.product_name} · {item.variant_name} × {item.quantity}</div>)}</td>
+            <td>{money(Number(offer.price))}</td>
+            <td>{money(Math.max(0, saved))}</td>
+            <td><span className={'badge '+(offer.active ? '' : 'warning')}>{offer.active ? 'Live' : 'Inactive'}</span></td>
+            <td><button type="button" className="secondary" disabled={imageBusy || busy} onClick={() => editOffer(offer)}>Edit</button></td>
+          </tr>;
+        })}
+      </Table>}
+    </section>
+  </>;
+}

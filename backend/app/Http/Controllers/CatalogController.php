@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use Illuminate\Support\Facades\{DB,Cache};
+use App\Http\Controllers\ComboOfferController;
 
 class CatalogController extends Controller {
     public static function clearCache(): void {
@@ -65,6 +66,7 @@ class CatalogController extends Controller {
                     'subcategories' => [],
                 ]),
                 'settings' => DB::table('settings')->whereIn('key', ['appearance', 'delivery', 'contact'])->get()->mapWithKeys(fn($s) => [$s->key => json_decode($s->value, true)]),
+                'comboOffers' => ComboOfferController::publicOffers(),
             ];
         });
     }

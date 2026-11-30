@@ -3,22 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useCallback } from 'react';
 import { api } from '@/lib/api';
-
-const links = [
-  ['', 'Overview'],
-  ['products', 'Products'],
-  ['inventory', 'Inventory'],
-  ['orders', 'Orders'],
-  ['categories', 'Categories'],
-  ['brands', 'Brands'],
-  ['customers', 'Customers'],
-  ['analytics', 'Analytics'],
-  ['coupons', 'Coupons'],
-  ['reviews', 'Reviews'],
-  ['settings', 'Settings'],
-  ['audit', 'Activity log'],
-  ['account', 'My account']
-];
+import { primaryAdminLinks } from '@/lib/admin-navigation.mjs';
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -143,7 +128,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav>
-          {links.map(([key, label]) => {
+          {primaryAdminLinks.map(([key, label]) => {
             const isOrders = key === 'orders';
             const isActive = path === '/admin' + (key ? '/' + key : '');
             return (
