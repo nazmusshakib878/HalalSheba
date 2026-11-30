@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {useCatalog} from '@/context/CatalogContext';
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/Icons";
+import { ChevronLeftIcon, ChevronRightIcon, TrackPinIcon, PhoneIcon, BagIcon } from "@/components/Icons";
 
 // Original v1 two-column hero, restored 26 Nov 2026 at the user's
 // request ("prothome jemon design cilo") and extended from 3 to 5
@@ -54,14 +54,17 @@ export function HeroSection() {
         onTouchStart={(event) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
         onTouchEnd={(event) => { if (!touch.current) return; const dx = event.changedTouches[0].clientX - touch.current.x; const dy = event.changedTouches[0].clientY - touch.current.y; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? -1 : 1); touch.current = null; }}>
         <div className="store-hero-copy" key={`copy-${active}`}>
+          <p className="store-hero-kicker"><span aria-hidden="true" /> HALAL SHEBA <span className="store-hero-kicker-divider">/</span> {slide.label}</p>
           <h1>{slide.title}<br /><em>{slide.emphasis}</em></h1>
           <p className="store-hero-description">{active === 0 ? String(appearance.hero_text || slides[0].description) : slide.description}</p>
           <div className="store-hero-actions">
             <Link href={slide.href} className="store-primary-link">{slide.action}<span aria-hidden="true">↗</span></Link>
+            <span className="store-hero-assurance"><span className="store-hero-assurance-mark">&#10003;</span> {"\u09af\u09a4\u09cd\u09a8\u09c7 \u09ac\u09be\u099b\u09be\u0987 \u0995\u09b0\u09be \u09aa\u09a3\u09cd\u09af"}</span>
           </div>
         </div>
         <div className="store-hero-visual" key={`image-${active}`}>
           <img src={slide.image} alt={slide.alt} fetchPriority={active === 0 ? "high" : "auto"} className="store-hero-photo" />
+          <div className="store-photo-caption"><span>OUR SELECTION · {slide.number}</span><strong>{slide.caption}</strong></div>
         </div>
         <div className="store-slider-controls">
           <div className="store-slide-dots">{slides.map((item, index) => <button key={item.number} type="button" aria-label={`${item.caption} দেখুন`} aria-pressed={index === active} onClick={() => setActive(index)}><span className={index === active ? "is-active" : ""} /></button>)}</div>
@@ -71,9 +74,9 @@ export function HeroSection() {
         </div>
       </div>
       <div className="store-service-strip">
-        <div><p><strong>সারা দেশে ডেলিভারি</strong></p></div>
-        <div><p><strong>ক্যাশ অন ডেলিভারি</strong></p></div>
-        <a href="tel:+8801313946402"><p><strong>কল করুন: 01313-946402</strong></p></a>
+        <div><TrackPinIcon className="store-service-icon" /><p><strong>{"\u09b8\u09be\u09b0\u09be \u09a6\u09c7\u09b6\u09c7 \u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf"}</strong><small>{"\u0986\u09aa\u09a8\u09be\u09b0 \u09a0\u09bf\u0995\u09be\u09a8\u09be\u09af\u09bc \u09aa\u09cc\u0981\u099b\u09c7 \u09a6\u09bf\u0987"}</small></p></div>
+        <div><BagIcon className="store-service-icon" /><p><strong>{"\u0995\u09cd\u09af\u09be\u09b6 \u0985\u09a8 \u09a1\u09c7\u09b2\u09bf\u09ad\u09be\u09b0\u09bf"}</strong><small>{"\u09aa\u09a3\u09cd\u09af \u09aa\u09c7\u09af\u09bc\u09c7 \u09a4\u09be\u09b0\u09aa\u09b0 \u09aa\u09c7\u09ae\u09c7\u09a8\u09cd\u099f"}</small></p></div>
+        <a href="tel:+8801313946402"><PhoneIcon className="store-service-icon" /><p><strong>{"\u0995\u09cb\u09a8\u09cb \u09aa\u09cd\u09b0\u09b6\u09cd\u09a8 \u0986\u099b\u09c7?"}</strong><small>{"\u0995\u09b2 \u0995\u09b0\u09c1\u09a8: 01313-946402"}</small></p></a>
       </div>
     </section>
   );

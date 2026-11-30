@@ -4,7 +4,7 @@ import { SafeImage } from "@/components/SafeImage";
 
 export default function AllBrandsPage() {
   return (
-    <div className="mx-auto max-w-[1320px] px-3 sm:px-6 py-8">
+    <div className="store-all-brands mx-auto max-w-[1320px] px-3 sm:px-6 py-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-[#222831]">Our Trusted Brands</h1>
         <nav className="text-xs text-gray-500">

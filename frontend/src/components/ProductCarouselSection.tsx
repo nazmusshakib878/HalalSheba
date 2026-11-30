@@ -73,7 +73,7 @@ export function ProductCarouselSection({
   const next = () => setStartIndex((s) => (s >= maxStart ? 0 : s + 1));
 
   return (
-    <section ref={sectionRef} className="mx-auto max-w-[1320px] px-3 sm:px-6 pb-8 sm:pb-11"
+    <section ref={sectionRef} className="store-product-carousel mx-auto max-w-[1320px] px-3 sm:px-6 pb-8 sm:pb-11"
       onFocusCapture={() => setInteracting(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) setInteracting(false);

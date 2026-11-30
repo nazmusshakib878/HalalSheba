@@ -10,15 +10,14 @@ export function Footer() {
   const [logoError, setLogoError] = useState(false);
 
   return (
-    <footer className="bg-white border-t border-gray-200 pt-12 pb-6 text-[#4b5563]">
+    <footer className="store-footer bg-[#f8f6ef] border-t border-[#ded8c8] pt-12 pb-6 text-[#4b5563]">
       {!!settings.appearance?.footer && <p className="text-center px-4 pb-6">{String(settings.appearance.footer)}</p>}
       <div className="mx-auto max-w-[1320px] px-3 sm:px-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 pb-10">
           {/* Column 1: Brand Info & Contact */}
           <div className="lg:col-span-4 space-y-4 pr-0 lg:pr-6">
-            <Link href="/" aria-label="Halal Sheba home" className="group relative inline-flex h-[104px] w-[144px] items-center justify-center overflow-hidden rounded-[22px] border border-[#b89550] bg-gradient-to-br from-[#174b3b] via-[#0b3027] to-[#071f1b] p-3 shadow-[0_8px_20px_rgba(7,31,27,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white transition duration-200 hover:-translate-y-0.5">
-              <span aria-hidden="true" className="pointer-events-none absolute inset-[4px] rounded-[18px] border border-[#d7b56d]/45" />
-              <BrandLogoSvg className="relative z-10 h-20 w-auto drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
+            <Link href="/" aria-label="Halal Sheba home" className="store-footer-logo group relative inline-flex h-[118px] w-[230px] max-w-full items-center justify-center overflow-hidden rounded-[18px] transition duration-200 hover:-translate-y-0.5">
+              <BrandLogoSvg className="relative z-10 h-full w-full" imageClassName="drop-shadow-[0_2px_3px_rgba(32,45,39,0.08)]" />
             </Link>
 
             <p className="text-[14px] leading-relaxed text-[#555555]">

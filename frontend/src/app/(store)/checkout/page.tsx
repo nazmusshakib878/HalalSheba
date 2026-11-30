@@ -442,7 +442,7 @@ function CheckoutInner() {
     }
     if (checkoutItems.length === 0) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-14 text-center">
+      <div className="store-checkout-page mx-auto max-w-xl px-4 py-14 text-center">
         <div className="rounded-xl bg-white border border-gray-200 p-8 shadow-xs">
           <h1 className="text-xl font-bold text-[#222831]">
             Your cart is empty
@@ -462,7 +462,7 @@ function CheckoutInner() {
   }
 
   return (
-    <div className="mx-auto max-w-[1240px] px-3 sm:px-6 py-6 font-sans">
+    <div className="store-checkout-page mx-auto max-w-[1240px] px-3 sm:px-6 py-7 sm:py-9 font-sans">
       {/* Centered Title & Breadcrumb */}
       <div className="text-center mb-6">
         <h1 className="text-[26px] sm:text-[28px] font-bold text-[#1f2937] tracking-tight">

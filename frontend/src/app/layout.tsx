@@ -2,6 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: "/icon.png",
+  },
   title: "Halal Sheba (হালাল সেবা) | নিরাপদ ও খাঁটি পণ্যের বিশ্বস্ত প্রতিষ্ঠান",
   description:
     "Halal Sheba (হালাল সেবা) - সুন্দরবনের ১০০% খাঁটি চাকের মধু, খেজুরের খাঁটি পাটালি ও বীজগুড়, গাওয়া ঘি, বাটার/মাখন, কোল্ড প্রেসড তেল এবং সাতক্ষীরার খাঁটি চুইঝাল।",

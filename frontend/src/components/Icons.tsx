@@ -2,14 +2,14 @@
 import React from "react";
 import {useCatalog} from '@/context/CatalogContext';
 
-export function BrandLogoSvg({ className = "h-10 sm:h-12 md:h-14 w-auto" }: { className?: string }) {
+export function BrandLogoSvg({ className = "h-10 sm:h-12 md:h-14 w-auto", imageClassName = "" }: { className?: string; imageClassName?: string }) {
   const {settings}=useCatalog();
   return (
     <div className={`inline-flex items-center select-none ${className}`}>
       <img
-        src={String(settings.appearance?.logo || '/images/halal-sheba-logo.png')}
+        src={String(settings.appearance?.logo && settings.appearance.logo !== '/images/halal-sheba-logo.png' && settings.appearance.logo !== '/images/halal-sheba-logo-framed.jpeg' ? settings.appearance.logo : '/images/halal-sheba-logo-final.png')}
         alt="Halal Sheba (হালাল সেবা)"
-        className="h-full w-auto max-w-full object-contain transition-transform hover:scale-[1.02]"
+        className={`h-full w-auto max-w-full object-contain transition-transform hover:scale-[1.02] ${imageClassName}`}
       />
     </div>
   );

@@ -43,6 +43,7 @@ class CatalogController extends Controller {
                         'descriptionSections' => $p->description ? [['heading' => $p->name, 'paragraphs' => explode("\n\n", $p->description)]] : ($legacy['descriptionSections'] ?? []),
                         'highlights' => json_decode($p->features ?? '[]', true),
                         'origin' => $p->origin ?? '',
+                        'tags' => json_decode($p->tags ?? '[]', true) ?: [],
                         'seoTitle' => $p->seo_title,
                         'seoDescription' => $p->seo_description,
                         'variants' => $vs->map(fn($v) => [

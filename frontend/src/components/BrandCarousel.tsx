@@ -69,13 +69,13 @@ export function BrandCarousel() {
               >
                 <Link
                   href={`/brand/${encodeURIComponent(brand.slug)}`}
-                  className="group relative rounded-[16px] bg-gradient-to-br from-[#f8fbf7] via-white to-[#f3f6f0] border border-[#d9e4d8] p-6 h-[148px] flex items-center justify-center shadow-[0_4px_14px_rgba(23,62,49,0.06)] transition-all hover:-translate-y-1 hover:border-[#c3a45e] hover:shadow-[0_12px_26px_rgba(23,62,49,0.12)]"
+                  className="group relative rounded-[18px] bg-gradient-to-br from-[#fffdf7] via-white to-[#f1eddf] border border-[#e4dccb] p-6 h-[148px] flex items-center justify-center shadow-[0_8px_22px_rgba(23,62,49,0.07)] transition-all hover:-translate-y-1 hover:border-[#c3a45e] hover:shadow-[0_14px_28px_rgba(23,62,49,0.13)]"
                 >
                   <span aria-hidden="true" className="pointer-events-none absolute inset-[5px] rounded-[12px] border border-[#d7b56d]/35" />
                   <SafeImage
                     src={brand.image}
                     alt={brand.name}
-                    className="relative z-10 max-h-[96px] w-auto object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.16)] transition-transform duration-300 group-hover:scale-105"
+                    className="relative z-10 h-[112px] w-full object-contain drop-shadow-[0_2px_5px_rgba(0,0,0,0.1)] transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                 </Link>
               </div>

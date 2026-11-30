@@ -84,7 +84,7 @@ export function Header() {
   return (
     <>
       {/* Top Announcement Bar */}
-      <div className="bg-[#123f32] text-emerald-50 text-[11px] sm:text-[12.5px] py-1.5 px-3 sm:px-6 border-b border-[#d7b56d]/50 relative z-[61] overflow-hidden">
+      <div className="store-announcement bg-[#123f32] text-emerald-50 text-[11px] sm:text-[12.5px] py-1.5 px-3 sm:px-6 border-b border-[#d7b56d]/50 relative z-[61] overflow-hidden">
         <div className="mx-auto max-w-[1320px] flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 truncate">
             <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
@@ -115,8 +115,8 @@ export function Header() {
       </div>
 
       {/* Header Middle (White Bar) */}
-      <header className="bg-[#fffdf8] border-b-2 border-[#d7b56d] shadow-[0_4px_16px_rgba(18,63,50,0.08)] relative z-[60]">
-        <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-[72px] sm:h-[80px] md:h-[88px] flex items-center justify-between gap-2 sm:gap-3 md:gap-6">
+      <header className="store-header bg-[#fffdf8] border-b border-[#e6dfcf] shadow-[0_8px_24px_rgba(18,63,50,0.06)] relative z-[60]">
+        <div className="store-header-main mx-auto max-w-[1320px] px-3 sm:px-6 h-[76px] sm:h-[84px] md:h-[90px] flex items-center justify-between gap-2 sm:gap-3 md:gap-6">
           {/* Mobile menu trigger + Logo */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
@@ -128,14 +128,13 @@ export function Header() {
               <MenuLinesIcon className="h-6 w-6" />
             </button>
 
-            <Link href="/" aria-label="Halal Sheba home" className="group relative flex h-[62px] w-[82px] sm:h-[70px] sm:w-[96px] md:h-[76px] md:w-[104px] items-center justify-center overflow-hidden rounded-[18px] border border-[#b89550] bg-gradient-to-br from-[#174b3b] via-[#0b3027] to-[#071f1b] p-2 shadow-[0_5px_14px_rgba(7,31,27,0.32),inset_0_1px_0_rgba(255,255,255,0.18)] ring-1 ring-white/70 shrink-0 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_18px_rgba(7,31,27,0.35)]">
-              <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] rounded-[14px] border border-[#d7b56d]/45" />
-              <BrandLogoSvg className="relative z-10 h-11 sm:h-[58px] md:h-[66px] w-auto drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
+            <Link href="/" aria-label="Halal Sheba home" className="store-logo group relative flex h-[62px] w-[126px] sm:h-[70px] sm:w-[142px] md:h-[76px] md:w-[154px] items-center justify-center shrink-0 transition duration-200 hover:-translate-y-0.5">
+              <BrandLogoSvg className="relative z-10 h-[58px] w-[122px] sm:h-[66px] sm:w-[138px] md:h-[72px] md:w-[150px]" imageClassName="drop-shadow-[0_1px_1px_rgba(0,0,0,0.08)]" />
             </Link>
           </div>
 
           {/* Search Bar with Instant Autocomplete */}
-          <div ref={searchRef} className="relative flex-1 max-w-[540px] hidden sm:block">
+          <div ref={searchRef} className="store-header-search relative flex-1 max-w-[560px] hidden sm:block">
             <form onSubmit={handleSearchSubmit} className="relative flex items-center">
               <input
                 type="text"
@@ -147,12 +146,12 @@ export function Header() {
                 }}
                 placeholder="Search products..."
                 aria-label="Search products"
-                className="w-full h-[42px] rounded-md bg-[#f4f5f7] border border-transparent focus:border-[#f48721]/60 focus:bg-white pl-4 pr-11 text-[14px] text-[#222831] placeholder:text-[#6b7280] outline-none transition-colors"
+                className="w-full h-[46px] rounded-xl bg-[#f5f3ed] border border-[#ece7dc] focus:border-[#b89550]/70 focus:bg-white focus:shadow-[0_0_0_4px_rgba(184,149,80,0.1)] pl-4 pr-12 text-[14px] text-[#222831] placeholder:text-[#7f8379] outline-none transition-all"
               />
               <button
                 type="submit"
                 aria-label="Search"
-                className="absolute right-0 top-0 h-[42px] w-11 flex items-center justify-center text-[#222831] hover:text-[#f48721] transition-colors"
+                className="absolute right-1 top-1 h-[38px] w-10 rounded-lg flex items-center justify-center text-[#174b39] hover:bg-[#e9eee6] transition-colors"
               >
                 <SearchIcon className="h-[19px] w-[19px]" />
               </button>
@@ -215,7 +214,7 @@ export function Header() {
           </div>
 
           {/* Right Header Action Icons */}
-          <div className="flex items-center gap-2.5 sm:gap-5 shrink-0">
+          <div className="store-header-actions flex items-center gap-2.5 sm:gap-4 shrink-0">
             <Link
               href="/track/order"
               className="hidden md:flex flex-col items-center gap-0.5 text-[#222831] hover:text-[#065f46] transition-colors"
@@ -236,7 +235,7 @@ export function Header() {
 
             <Link
               href="/my/wishlists"
-              className="relative flex items-center justify-center p-1 sm:p-0 text-[#222831] hover:text-[#065f46] transition-colors"
+              className="store-header-action relative flex items-center justify-center p-1.5 sm:p-2 text-[#344b3e] hover:text-[#a97932] transition-colors"
               aria-label="Wishlist"
             >
               <div className="relative">
@@ -254,7 +253,7 @@ export function Header() {
               type="button"
               onClick={openCart}
               aria-label="Open shopping cart"
-              className="relative flex items-center gap-1.5 bg-[#065f46] sm:bg-transparent px-2.5 py-1.5 sm:p-0 rounded-full sm:rounded-none text-white sm:text-[#222831] hover:text-[#065f46] transition-colors cursor-pointer shadow-xs sm:shadow-none shrink-0"
+              className="store-header-cart relative flex items-center gap-1.5 bg-[#174b39] sm:bg-[#f0f2eb] px-3 py-2 sm:px-3 sm:py-2 rounded-full sm:rounded-xl text-white sm:text-[#174b39] hover:bg-[#e7ecdf] transition-colors cursor-pointer shadow-none shrink-0"
             >
               <div className="relative">
                 <CartIcon className="h-[20px] w-[20px] sm:h-[22px] sm:w-[22px] text-white sm:text-[#222831]" />
@@ -329,7 +328,7 @@ export function Header() {
         </div>
 
         {/* Mobile Search Bar */}
-        <div className="sm:hidden px-3 pb-3 relative">
+        <div className="store-mobile-search sm:hidden px-3 pb-3 relative">
           <form onSubmit={handleSearchSubmit} className="relative flex items-center">
             <input
               type="text"
@@ -408,9 +407,9 @@ export function Header() {
       {/* Sticky Main Navigation Bar */}
       <nav
         aria-label="Main Categories"
-        className="sticky top-0 z-50 bg-[#064e3b] text-white shadow-md hidden lg:block"
+        className="store-main-nav sticky top-0 z-50 text-white hidden lg:block"
       >
-        <div className="mx-auto max-w-[1320px] px-6 flex items-center justify-between min-h-[50px]">
+        <div className="store-main-nav-inner mx-auto max-w-[1320px] px-6 flex items-center justify-between min-h-[48px]">
           <ul className="flex items-center justify-between w-full gap-2">
             {NAV_ITEMS.map((item) => {
               const isActive =
@@ -436,7 +435,7 @@ export function Header() {
                   ) : (
                     <Link
                       href={item.href}
-                      className={`inline-flex items-center gap-1 py-3 px-2 text-[14px] font-medium whitespace-nowrap transition-colors ${
+                      className={`store-nav-link inline-flex items-center gap-1 py-3 px-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
                         item.highlight || isActive
                           ? "text-amber-300 font-bold"
                           : "text-white hover:text-amber-300"

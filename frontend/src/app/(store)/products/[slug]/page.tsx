@@ -104,7 +104,7 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1320px] px-3 sm:px-6 py-6 space-y-8">
+    <div className="store-product-page mx-auto max-w-[1320px] px-3 sm:px-6 py-7 sm:py-9 space-y-8">
       {/* Breadcrumb */}
       <nav className="text-[13px] text-gray-500 flex items-center gap-1.5 flex-wrap">
         <Link href="/" className="hover:text-[#f48721]">

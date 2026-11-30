@@ -396,7 +396,7 @@ function CollectionViewInner() {
   );
 
   return (
-    <div className="mx-auto max-w-[1320px] px-3 sm:px-6 py-6">
+    <div className="store-catalog-page mx-auto max-w-[1320px] px-3 sm:px-6 py-7 sm:py-9">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-5">
         <h1 className="text-[19px] sm:text-[26px] font-bold text-[#222831] break-words">
           {title}

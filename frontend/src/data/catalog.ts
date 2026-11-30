@@ -49,6 +49,7 @@ export interface Product {
   featured?: boolean;
   seoTitle?: string;
   seoDescription?: string;
+  tags?: string[];
   variants?: { id: number; name: string; sku: string; price: number; regularPrice?: number; available: number; image?: string }[];
   id: number;
   slug: string;
@@ -145,7 +146,7 @@ export function repairProductImages(products: Product[]): Product[] {
 }
 
 export const SITE_ASSETS = {
-  logo: "/images/halal-sheba-logo.png",
+  logo: "/images/halal-sheba-logo-final.png",
   paymentGateway: "/images/badges/payment-methods.svg",
   googlePlayBadge: "/images/badges/google-play.svg",
   appStoreBadge: "/images/badges/app-store.svg",
@@ -366,7 +367,7 @@ export const BRANDS: Brand[] = [
     id: "brand-halalsheba",
     name: "Halal Sheba",
     slug: "halalsheba",
-    image: "/images/halal-sheba-logo.png",
+    image: "/images/halal-sheba-logo-final.png",
     tagline: "হালাল ও খাঁটি পণ্যের এক বিশ্বস্ত প্রতিষ্ঠান",
   },
 ];

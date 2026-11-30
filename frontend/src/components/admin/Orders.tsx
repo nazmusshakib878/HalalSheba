@@ -586,7 +586,7 @@ export function OrderDetail({ id }: { id: string }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <div style={{ position: 'relative', width: 68, height: 68 }}>
                 <Image
-                  src="/images/halal-sheba-logo.png"
+                  src="/images/halal-sheba-logo-final.png"
                   alt="Halal Sheba"
                   fill
                   style={{ objectFit: 'contain' }}
