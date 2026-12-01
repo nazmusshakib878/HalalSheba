@@ -17,7 +17,7 @@ export function buildComboOfferPayload(form) {
   return {
     name: form.name.trim(),
     description: form.description.trim() || null,
-    price: form.freeDelivery || form.price.trim() === '' ? null : Math.round(Number(form.price) * 100),
+    price: Math.round(Number(form.price) * 100),
     image: form.image || null,
     active: Boolean(form.active),
     featured: Boolean(form.featured),
