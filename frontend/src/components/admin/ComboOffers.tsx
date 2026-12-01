@@ -107,17 +107,29 @@ export function ComboOffers() {
   }));
 
   const deleteOffer = async (offer: Row) => {
-    if (!window.confirm(`Delete “${offer.name}”? It will stop appearing on the website; existing order history will be kept.`)) return;
+    if (!window.confirm(`Permanently delete ${offer.name}? This cannot be undone.`)) return;
     setDeletingId(Number(offer.id)); setMessage('');
     try {
       await api(`admin/combo-offers/${offer.id}`, { method: 'DELETE' });
       if (editingId === Number(offer.id)) resetForm();
       notifyCatalogUpdated();
       await offers.reload();
-      setIsError(false); setMessage('Combo offer deleted. Existing order history was kept.');
+      setIsError(false); setMessage('Combo offer permanently deleted. Existing order history was kept.');
     } catch (error) {
       setIsError(true); setMessage((error as Error).message);
     } finally { setDeletingId(null); }
+  };
+
+  const toggleOfferActive = async (offer: Row) => {
+    setBusy(true); setMessage('');
+    try {
+      const result = await api<{ active: boolean }>(`admin/combo-offers/${offer.id}/toggle-active`, { method: 'POST' });
+      notifyCatalogUpdated();
+      await offers.reload();
+      setIsError(false); setMessage(result.active ? 'Combo offer is now live.' : 'Combo offer is now inactive.');
+    } catch (error) {
+      setIsError(true); setMessage((error as Error).message);
+    } finally { setBusy(false); }
   };
 
   return <>
@@ -198,7 +210,7 @@ export function ComboOffers() {
             <td>{offer.items.map((item: Row) => <div key={item.variant_id}>{item.product_name} · {item.variant_name} × {item.quantity}</div>)}</td>
             <td>{money(Number(offer.price))}</td>
             <td>{money(Math.max(0, saved))}</td>
-            <td><span className={'badge '+(offer.active ? '' : 'warning')}>{offer.active ? 'Live' : 'Inactive'}</span></td>
+            <td><button type="button" className={'combo-status-toggle '+(offer.active ? 'on' : '')} disabled={busy || imageBusy || deletingId !== null} onClick={() => toggleOfferActive(offer)} aria-pressed={Boolean(offer.active)} title={offer.active ? 'Turn off this combo offer' : 'Turn on this combo offer'}><span aria-hidden="true" />{offer.active ? 'On' : 'Off'}</button></td>
             <td><div className="row"><button type="button" className="secondary" disabled={imageBusy || busy || deletingId !== null} onClick={() => editOffer(offer)}>Edit</button><button type="button" className="danger" disabled={imageBusy || busy || deletingId !== null} onClick={() => deleteOffer(offer)}>{deletingId === Number(offer.id) ? 'Deleting…' : 'Delete'}</button></div></td>
           </tr>;
         })}

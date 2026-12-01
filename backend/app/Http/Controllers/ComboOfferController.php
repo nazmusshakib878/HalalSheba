@@ -75,11 +75,21 @@ class ComboOfferController extends Controller {
         abort_unless(DB::table('combo_offers')->where('id', $id)->exists(), 404);
         DB::transaction(function () use ($id) {
             $before = $this->adminOffer($id);
-            DB::table('combo_offers')->where('id', $id)->update(['active' => false, 'updated_at' => now()]);
-            Audit::record('combo_offer.delete', 'combo_offer', $id, ['before' => $before, 'after' => $this->adminOffer($id)]);
+            DB::table('combo_offers')->where('id', $id)->delete();
+            Audit::record('combo_offer.delete', 'combo_offer', $id, ['before' => $before]);
         });
         CatalogController::clearCache();
         return response()->json(['deleted' => true]);
+    }
+
+    public function toggleActive(int $id) {
+        abort_unless(DB::table('combo_offers')->where('id', $id)->exists(), 404);
+        $offer = DB::table('combo_offers')->find($id);
+        $active = !(bool) $offer->active;
+        DB::table('combo_offers')->where('id', $id)->update(['active' => $active, 'updated_at' => now()]);
+        Audit::record('combo_offer.'.($active ? 'activate' : 'deactivate'), 'combo_offer', $id, ['active' => $active]);
+        CatalogController::clearCache();
+        return response()->json(['active' => $active]);
     }
 
     public static function publicOffers(): array {
