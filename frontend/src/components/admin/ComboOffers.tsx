@@ -8,9 +8,9 @@ import { money, Notice, Table, useData } from './shared';
 import type { Row } from './Products';
 
 type ComboItemForm = { variant_id: number | ''; quantity: number };
-type ComboForm = { name: string; description: string; price: string; image: string; active: boolean; featured: boolean; freeCombo: boolean; freeDelivery: boolean; items: ComboItemForm[] };
+type ComboForm = { name: string; description: string; price: string; image: string; active: boolean; featured: boolean; freeDelivery: boolean; items: ComboItemForm[] };
 
-const blankForm = (): ComboForm => ({ name: '', description: '', price: '', image: '', active: true, featured: true, freeCombo: false, freeDelivery: false, items: [{ variant_id: '', quantity: 1 }, { variant_id: '', quantity: 1 }] });
+const blankForm = (): ComboForm => ({ name: '', description: '', price: '', image: '', active: true, featured: true, freeDelivery: false, items: [{ variant_id: '', quantity: 1 }, { variant_id: '', quantity: 1 }] });
 
 export function ComboOffers() {
   const offers = useData<Row[]>('admin/combo-offers');
@@ -37,7 +37,7 @@ export function ComboOffers() {
     const variant = variants.find((entry) => entry.id === Number(item.variant_id));
     return sum + (variant?.price ?? 0) * Math.max(0, Number(item.quantity) || 0);
   }, 0);
-  const savings = componentTotal - (form.freeCombo ? 0 : Math.round((Number(form.price) || 0) * 100));
+  const savings = componentTotal - Math.round((Number(form.price) || 0) * 100);
 
   const resetForm = () => { setEditingId(null); setForm(blankForm()); };
   const editOffer = (offer: Row) => {
@@ -46,11 +46,10 @@ export function ComboOffers() {
     setForm({
       name: offer.name,
       description: offer.description ?? '',
-      price: Number(offer.price) === 0 ? '' : String(Number(offer.price) / 100),
+      price: String(Number(offer.price) / 100),
       image: offer.image ?? '',
       active: Boolean(offer.active),
       featured: Boolean(offer.featured),
-      freeCombo: Number(offer.price) === 0,
       freeDelivery,
       items: offer.items.map((item: Row) => ({ variant_id: Number(item.variant_id), quantity: Number(item.quantity) })),
     });
@@ -84,7 +83,7 @@ export function ComboOffers() {
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length) {
       setIsError(true); setMessage('Choose a different active product variant for each combo item.'); return;
     }
-    if (!form.freeCombo && form.price.trim() !== '' && (Number(form.price) < 0 || Math.round(Number(form.price) * 100) > componentTotal)) {
+    if (form.price.trim() !== '' && (Number(form.price) < 0 || Math.round(Number(form.price) * 100) > componentTotal)) {
       setIsError(true); setMessage('Enter a combo price from ৳0 up to the current item total.'); return;
     }
     setBusy(true);
@@ -138,10 +137,9 @@ export function ComboOffers() {
           <label>Offer name<input required maxLength={255} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Honey & Ghee Family Combo" /></label>
           <label className="span-2">Short description<textarea maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="A short description customers will see" /></label>
           <div className="combo-price-choice span-2">
-            <label>Combo price (৳)<input disabled={form.freeCombo} type="number" min="0" step="0.01" placeholder={form.freeCombo ? 'Free combo' : 'Optional — blank uses current item total'} value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} /></label>
-            <label className="check"><input type="checkbox" checked={form.freeCombo} onChange={(event) => setForm((current) => ({ ...current, freeCombo: event.target.checked }))} />Free combo</label>
-            <label className="check"><input type="checkbox" checked={form.freeDelivery} onChange={(event) => setForm((current) => ({ ...current, freeDelivery: event.target.checked }))} />Free delivery with this combo</label>
-            <p className="muted">Choose either offer or both. With neither selected, enter a discounted price or leave it blank for the current item total.</p>
+            <label>Combo price (৳)<input type="number" min="0" step="0.01" placeholder="Optional — blank uses current item total" value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} /></label>
+            <label className="check"><input type="checkbox" checked={Boolean(form.freeDelivery)} onChange={(event) => setForm((current) => ({ ...current, freeDelivery: event.target.checked }))} />Free delivery with this combo</label>
+            <p className="muted">Free delivery is optional. Enter a discounted price or leave it blank for the current item total.</p>
           </div>
         </div>
 

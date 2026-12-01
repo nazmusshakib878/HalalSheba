@@ -147,7 +147,6 @@ class ComboOfferController extends Controller {
         abort_unless($variants->count() === count($variantIds), 422, 'Every combo item must be an active product variant.');
         $currentTotal = collect($data['items'])->sum(fn($item) => (int)$variants[$item['variant_id']]->price * (int)$item['quantity']);
         // Leaving the price blank keeps the bundle at its current item total.
-        // A zero price and free delivery remain two independent promotions.
         if ($data['price'] === null) $data['price'] = $currentTotal;
         abort_if((int)$data['price'] > $currentTotal, 422, 'Combo price must be lower than or equal to the current item total.');
         return $data;
