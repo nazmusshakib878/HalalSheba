@@ -126,8 +126,8 @@ class ComboOfferController extends Controller {
         return $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
-            // Price and free delivery are independent offers. A price of zero makes the bundle free.
-            'price' => 'required|integer|min:0',
+            // A price may be omitted for a regular-price bundle. Zero makes the bundle free.
+            'price' => 'nullable|integer|min:0',
             'active' => 'sometimes|boolean',
             'image' => 'sometimes|nullable|string|max:2048',
             'featured' => 'sometimes|boolean',
@@ -146,6 +146,9 @@ class ComboOfferController extends Controller {
             ->select('v.id', 'v.price')->get()->keyBy('id');
         abort_unless($variants->count() === count($variantIds), 422, 'Every combo item must be an active product variant.');
         $currentTotal = collect($data['items'])->sum(fn($item) => (int)$variants[$item['variant_id']]->price * (int)$item['quantity']);
+        // Leaving the price blank keeps the bundle at its current item total.
+        // A zero price and free delivery remain two independent promotions.
+        if ($data['price'] === null) $data['price'] = $currentTotal;
         abort_if((int)$data['price'] > $currentTotal, 422, 'Combo price must be lower than or equal to the current item total.');
         return $data;
     }
