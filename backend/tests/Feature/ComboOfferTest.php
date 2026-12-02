@@ -56,7 +56,7 @@ class ComboOfferTest extends TestCase {
 
         $this->deleteJson('/api/admin/combo-offers/'.$comboId)->assertOk()->assertJsonPath('deleted', true);
 
-        $this->assertDatabaseHas('combo_offers', ['id'=>$comboId,'active'=>0]);
+        $this->assertDatabaseMissing('combo_offers', ['id'=>$comboId]);
         $this->assertDatabaseHas('order_items', ['combo_offer_id'=>$comboId,'combo_offer_name'=>'Honey & Ghee Set']);
         $this->getJson('/api/combo-offers')->assertOk()->assertExactJson([]);
     }
@@ -125,7 +125,7 @@ class ComboOfferTest extends TestCase {
         $this->assertDatabaseCount('combo_offers',0);
     }
 
-    public function test_combo_offer_requires_a_price_when_free_delivery_is_not_selected(): void {
+    public function test_combo_offer_without_a_price_uses_the_current_item_total(): void {
         [$honey,$ghee] = $this->variants();
         $this->actingAs(User::factory()->create());
 
@@ -133,9 +133,9 @@ class ComboOfferTest extends TestCase {
             'name'=>'Unpriced bundle','items'=>[
                 ['variant_id'=>$honey,'quantity'=>1],['variant_id'=>$ghee,'quantity'=>1],
             ],
-        ])->assertUnprocessable()->assertJsonValidationErrors('price');
+        ])->assertCreated()->assertJsonPath('price',90000);
 
-        $this->assertDatabaseCount('combo_offers',0);
+        $this->assertDatabaseCount('combo_offers',1);
     }
 
     public function test_combo_quote_and_order_use_server_price_and_reserve_every_component(): void {

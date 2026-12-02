@@ -149,6 +149,8 @@ class ComboOfferController extends Controller {
     }
 
     private function assertValidComponents(array $data): array {
+        // A free-delivery bundle may omit its price and use the regular item total.
+        $data['price'] ??= null;
         $variantIds = collect($data['items'])->pluck('variant_id')->map(fn($id) => (int)$id)->all();
         $variants = DB::table('variants as v')
             ->join('products as p', 'p.id', '=', 'v.product_id')
