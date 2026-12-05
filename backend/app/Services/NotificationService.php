@@ -28,8 +28,8 @@ class NotificationService {
         $custAddress = $order->address ?? '';
         $totalAmount = number_format(($order->total ?? 0) / 100, 0);
 
-        // Target recipient email (Default: n.shakib2027@gmail.com)
-        $adminEmail = !empty($config['admin_email']) ? trim($config['admin_email']) : 'n.shakib2027@gmail.com';
+        // Target recipient email (Default: halalsheba25@gmail.com)
+        $adminEmail = !empty($config['admin_email']) ? trim($config['admin_email']) : 'halalsheba25@gmail.com';
         $emailEnabled = isset($config['email_enabled']) ? (bool)$config['email_enabled'] : true;
 
         if ($emailEnabled && !empty($adminEmail)) {
