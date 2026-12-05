@@ -78,7 +78,7 @@ class ManagementController extends Controller {
         ];
         $dummyCustomer = (object)[
             'name' => 'টেস্ট কাস্টমার (Halal Sheba Test)',
-            'phone' => '01716333670',
+            'phone' => '01700000000',
         ];
         $dummyItems = [
             ['name' => 'সুন্দরবনের তাজা চাকের মধু (১ কেজি)', 'quantity' => 1, 'price' => 120000]
