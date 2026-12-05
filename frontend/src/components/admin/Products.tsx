@@ -40,6 +40,23 @@ export function Products(){
   }
  };
 
+ const toggleStock=async(p:Row)=>{
+  setTogglingId(p.id);
+  const nextOutOfStock=!p.out_of_stock;
+  if(data){const t=data.find((item:Row)=>item.id===p.id);if(t)t.out_of_stock=nextOutOfStock;}
+  try{
+   await api(`admin/products/${p.id}/action`,{method:'POST',body:JSON.stringify({action:nextOutOfStock?'stock-out':'stock-in'})});
+   notifyCatalogUpdated();
+   await reload();
+   setMessage(`'${p.name}' পণ্যটি ${nextOutOfStock?'Out of Stock করা হয়েছে — ওয়েবসাইটে দেখা যাবে, কিন্তু কেনা যাবে না':'In Stock করা হয়েছে — এখন কেনা যাবে'}।`);
+  }catch(e){
+   if(data){const t=data.find((item:Row)=>item.id===p.id);if(t)t.out_of_stock=!nextOutOfStock;}
+   setMessage((e as Error).message);
+  }finally{
+   setTogglingId(null);
+  }
+ };
+
  const bulkToggleActive=async(targetActive:boolean)=>{
   if(!selected.length)return;
   try{
@@ -76,7 +93,7 @@ export function Products(){
    </div>
   </div>}
 
-  <Table headers={['','Product','SKU / Variants','Price','Available','Store Status (Live)','Actions']} empty={!rows.length}>
+  <Table headers={['','Product','SKU / Variants','Price','Available','Stock Status (Live)','Actions']} empty={!rows.length}>
    {rows.map(p=><tr key={p.id}>
     <td>
      <input type="checkbox" checked={selected.includes(p.id)} onChange={e=>setSelected(e.target.checked?[...selected,p.id]:selected.filter(i=>i!==p.id))}/>
@@ -93,19 +110,19 @@ export function Products(){
     <td style={{whiteSpace:'nowrap'}}>
      <button
       type="button"
-      onClick={()=>toggleActive(p)}
+      onClick={()=>toggleStock(p)}
       disabled={togglingId===p.id}
-      title={p.active?"Click to hide from store":"Click to show on store"}
+      title={!p.out_of_stock?"Click to mark Out of Stock":"Click to mark In Stock"}
       style={{
        display:'inline-flex',
        alignItems:'center',
        gap:'8px',
-       background:p.active?'#ecfdf5':'#f8fafc',
-       border:`2px solid ${p.active?'#10b981':'#cbd5e1'}`,
+       background:!p.out_of_stock?'#ecfdf5':'#fef2f2',
+       border:`2px solid ${!p.out_of_stock?'#10b981':'#f87171'}`,
        borderRadius:'24px',
        padding:'5px 14px 5px 6px',
        cursor:togglingId===p.id?'wait':'pointer',
-       boxShadow:p.active?'0 2px 8px rgba(16,185,129,0.25)':'none',
+       boxShadow:!p.out_of_stock?'0 2px 8px rgba(16,185,129,0.25)':'none',
        transition:'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
        opacity:togglingId===p.id?0.6:1,
       }}
@@ -113,7 +130,7 @@ export function Products(){
       <span style={{
        width:'38px',
        height:'22px',
-       background:p.active?'#10b981':'#94a3b8',
+       background:!p.out_of_stock?'#10b981':'#ef4444',
        borderRadius:'12px',
        display:'inline-flex',
        alignItems:'center',
@@ -125,7 +142,7 @@ export function Products(){
         height:'18px',
         background:'white',
         borderRadius:'50%',
-        transform:p.active?'translateX(16px)':'translateX(0)',
+        transform:!p.out_of_stock?'translateX(16px)':'translateX(0)',
         transition:'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
         boxShadow:'0 2px 4px rgba(0,0,0,0.2)',
         display:'flex',
@@ -133,19 +150,19 @@ export function Products(){
         justifyContent: 'center',
         fontSize:'11px',
         fontWeight:'900',
-        color:p.active?'#059669':'#94a3b8'
+        color:!p.out_of_stock?'#059669':'#ef4444'
        }}>
-        {p.active?'✓':'✕'}
+        {!p.out_of_stock?'✓':'✕'}
        </span>
       </span>
       <span style={{
        fontSize:'13px',
        fontWeight:'800',
-       color:p.active?'#047857':'#64748b',
+       color:!p.out_of_stock?'#047857':'#b91c1c',
        userSelect:'none',
        letterSpacing:'0.3px'
       }}>
-       {p.active?'Active (ON)':'Inactive (OFF)'}
+       {!p.out_of_stock?'In Stock (ON)':'Out of Stock (OFF)'}
       </span>
      </button>
     </td>

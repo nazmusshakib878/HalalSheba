@@ -990,11 +990,15 @@ export function OrderDetail({ id }: { id: string }) {
 
           <label>
             কুরিয়ার সার্ভিস (Courier Name)
-            <input
-              name="courier"
-              placeholder="Steadfast / Pathao / RedX / Sundarban / নিজস্ব ডেলিভারি"
-              defaultValue={o.courier ?? ''}
-            />
+            <select name="courier" defaultValue={o.courier ?? ''}>
+              <option value="">— কুরিয়ার সিলেক্ট করুন —</option>
+              {['Steadfast', 'Pathao', 'RedX', 'Sundarban Courier', 'eCourier', 'Paperfly', 'Karatoa Courier', 'Janani Courier', 'Baahok', 'নিজস্ব ডেলিভারি (Own Delivery)'].map((courierName) => (
+                <option key={courierName} value={courierName}>{courierName}</option>
+              ))}
+              {o.courier && !['Steadfast', 'Pathao', 'RedX', 'Sundarban Courier', 'eCourier', 'Paperfly', 'Karatoa Courier', 'Janani Courier', 'Baahok', 'নিজস্ব ডেলিভারি (Own Delivery)'].includes(o.courier) && (
+                <option value={o.courier}>{o.courier}</option>
+              )}
+            </select>
           </label>
 
           <label>

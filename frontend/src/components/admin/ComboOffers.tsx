@@ -181,7 +181,7 @@ export function ComboOffers() {
               </select></label>
               <label>Quantity<input required type="number" min="1" max="100" value={item.quantity} onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })} /></label>
               <div className="combo-item-current">{chosen ? `${money(chosen.price)} each` : 'Current price'}</div>
-              {form.items.length > 2 && <button type="button" className="secondary combo-remove-item" onClick={() => setForm({ ...form, items: form.items.filter((_, itemIndex) => itemIndex !== index) })} aria-label="Remove combo product">Remove</button>}
+              {form.items.length > 1 && <button type="button" className="secondary combo-remove-item" onClick={() => setForm({ ...form, items: form.items.filter((_, itemIndex) => itemIndex !== index) })} aria-label="Remove combo product">Remove</button>}
             </div>;
           })}
         </div>

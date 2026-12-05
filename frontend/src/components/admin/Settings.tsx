@@ -12,6 +12,62 @@ const tabs = [
   { key: 'notifications', label: '🔔 Order email alerts', title: 'Order email alerts (নতুন অর্ডারের ইমেইল নোটিফিকেশন)' },
 ];
 
+function FreeDeliveryOffer({ delivery }: { delivery: Row }) {
+  const { data: catalog } = useData<Row>('catalog');
+  const [scope, setScope] = useState<string>(delivery?.free_offer_scope ?? 'any');
+  const products: Row[] = (catalog?.products as Row[]) || [];
+  return (
+    <div style={{ background: '#f0fdf4', padding: 20, borderRadius: 12, border: '1px solid #bbf7d0', marginTop: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+        <input
+          type="checkbox"
+          id="free_offer_enabled"
+          name="free_offer_enabled"
+          defaultChecked={delivery?.free_offer_enabled ?? false}
+          style={{ width: 18, height: 18, cursor: 'pointer' }}
+        />
+        <label htmlFor="free_offer_enabled" style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a', cursor: 'pointer' }}>
+          🎁 ফ্রি ডেলিভারি অফার চালু করুন (Free Delivery Offer)
+        </label>
+      </div>
+      <div className="grid">
+        <label>
+          কত টাকার কেনাকাটায় ফ্রি ডেলিভারি (৳)
+          <input
+            name="free_offer_amount"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="1500"
+            defaultValue={(delivery?.free_offer_amount ?? 0) / 100}
+          />
+        </label>
+        <label>
+          অফারটি কার জন্য (Offer applies to)
+          <select name="free_offer_scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+            <option value="any">যেকোনো product (পুরো অর্ডার)</option>
+            <option value="product">নির্দিষ্ট একটি product</option>
+          </select>
+        </label>
+        {scope === 'product' && (
+          <label className="span-2">
+            Product সিলেক্ট করুন
+            <select name="free_offer_product_id" defaultValue={delivery?.free_offer_product_id ?? ''}>
+              <option value="">— Product বেছে নিন —</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <p className="muted" style={{ marginTop: 12, fontSize: 13 }}>
+        উদাহরণ: 1500 লিখে “যেকোনো product” দিলে মোট ৳1500+ অর্ডারেই ডেলিভারি ফ্রি হবে। “নির্দিষ্ট product” দিলে শুধু ঐ product থেকে ৳1500+ কিনলেই ফ্রি হবে।
+      </p>
+    </div>
+  );
+}
+
 export function Settings() {
   const { data, error } = useData<Row>('admin/settings');
   const [tab, setTab] = useState('notifications');
@@ -81,9 +137,11 @@ export function Settings() {
             const d: Row = Object.fromEntries(formData);
 
             if (tab === 'delivery') {
-              for (const key of ['dhaka', 'outside', 'free_above']) {
+              for (const key of ['dhaka', 'outside', 'free_above', 'free_offer_amount']) {
                 d[key] = Math.round(Number(d[key] || 0) * 100);
               }
+              d.free_offer_enabled = formData.get('free_offer_enabled') === 'on';
+              d.free_offer_product_id = d.free_offer_product_id ? Number(d.free_offer_product_id) : null;
               d.districts = Object.fromEntries(
                 String(d.districts_text || '')
                   .split('\n')
@@ -199,6 +257,7 @@ export function Settings() {
             settings row is missing. The live values come from the settings
             table, which checkout, cart and catalog all read. */}
         {tab === 'delivery' && (
+          <>
           <div className="grid">
             <label>
               ঢাকার ভেতরে ডেলিভারি চার্জ (৳)
@@ -242,6 +301,8 @@ export function Settings() {
               />
             </label>
           </div>
+          <FreeDeliveryOffer delivery={data.delivery} />
+          </>
         )}
 
         {/* 3. CONTACT TAB */}
