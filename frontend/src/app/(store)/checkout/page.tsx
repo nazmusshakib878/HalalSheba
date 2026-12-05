@@ -219,14 +219,19 @@ function CheckoutInner() {
   const delivery = settings.delivery || {};
   const districtFees = (delivery.districts || {}) as Record<string,number>;
   const defaultFee=Number(districtFees[district]??(district==='Dhaka'?delivery.dhaka??0:delivery.outside??0))/100;
-  const deliveryCost=quote?quote.delivery_charge/100:hasFreeDeliveryItem?0:!district?0:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
+  // Admin "Free Delivery Offer": threshold on the whole order, or on one selected product.
+  const offerAmountTaka=Number(delivery.free_offer_amount??0)/100;
+  const offerProductId=Number(delivery.free_offer_product_id??0);
+  const offerProductTotal=checkoutItems.reduce((sum,item)=>{const pid=PRODUCTS.find(p=>p.id===item.productId||p.variants?.some(v=>v.id===item.variantId))?.id;return pid&&pid===offerProductId?sum+item.price*item.quantity:sum;},0);
+  const freeOfferApplies=Boolean(delivery.free_offer_enabled)&&offerAmountTaka>0&&(delivery.free_offer_scope==='product'?offerProductTotal>=offerAmountTaka:subtotal>=offerAmountTaka);
+  const deliveryCost=quote?quote.delivery_charge/100:(hasFreeDeliveryItem||freeOfferApplies)?0:!district?0:Number(delivery.free_above)>0 && subtotal>=Number(delivery.free_above)/100?0:defaultFee;
   const discount=quote?quote.discount/100:0;
   const total=quote?quote.total/100:subtotal+deliveryCost;
   // Amount to pay right now, and what stays due on delivery.
   const halfAmount = Math.round(total / 2);
   const payNow = payPlan === "full" ? total : payPlan === "half" ? halfAmount : 0;
   const dueOnDelivery = total - payNow;
-  React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district,hasFreeDeliveryItem]);
+  React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district,hasFreeDeliveryItem,freeOfferApplies]);
   const handleApplyCoupon=async(e:React.FormEvent)=>{
     e.preventDefault();
     if (!district) { showToast("অনুগ্রহ করে প্রথমে আপনার জেলা সিলেক্ট করুন", "info"); return; }
@@ -952,7 +957,7 @@ function CheckoutInner() {
             </div>
             <div className="flex items-center justify-between text-gray-700">
               <span>Delivery cost</span>
-              <span className={hasFreeDeliveryItem ? "font-semibold text-emerald-700" : "font-medium text-gray-900"}>{hasFreeDeliveryItem ? "Free delivery" : district ? `${formatTakaDecimals(deliveryCost)} BDT` : "Select district first"}</span>
+              <span className={(hasFreeDeliveryItem||freeOfferApplies) ? "font-semibold text-emerald-700" : "font-medium text-gray-900"}>{(hasFreeDeliveryItem||freeOfferApplies) ? "Free delivery" : district ? `${formatTakaDecimals(deliveryCost)} BDT` : "Select district first"}</span>
             </div>
             {discount > 0 && (
               <div className="flex items-center justify-between text-emerald-700 font-semibold">
