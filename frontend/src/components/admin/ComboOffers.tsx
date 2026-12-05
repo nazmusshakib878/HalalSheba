@@ -141,7 +141,7 @@ export function ComboOffers() {
 
     <section className="combo-offer-editor panel" id="combo-offer-editor">
       <div className="toolbar" style={{ marginTop: 0 }}>
-        <div><h2>{editingId ? 'Edit combo offer' : 'Create a combo offer'}</h2><p className="muted">Choose at least two distinct variants. Customer orders reserve every item in the bundle.</p></div>
+        <div><h2>{editingId ? 'Edit combo offer' : 'Create a combo offer'}</h2><p className="muted">Choose one or more distinct variants — a combo can be built on a single product too. Customer orders reserve every item in the bundle.</p></div>
         {editingId && <button type="button" className="secondary" disabled={imageBusy || busy} onClick={resetForm}>Cancel edit</button>}
       </div>
       <form onSubmit={submit}>
