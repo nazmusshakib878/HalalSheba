@@ -13,6 +13,16 @@ class ReportController extends Controller {
         $revenue=$paid->sum('subtotal')-$paid->sum('discount');
         $deliveryFees=$paid->sum('delivery_charge');
         $actualDeliveryCosts=$paid->sum('delivery_cost');
+        // Free-delivery orders still cost the shop the courier fee. When no
+        // actual delivery cost was recorded for such an order, deduct the
+        // standard fee for its district as the estimated courier cost.
+        $deliverySettings=json_decode(DB::table('settings')->where('key','delivery')->value('value') ?? '{}', true) ?: [];
+        $standardDeliveryFee=function($o) use ($deliverySettings) {
+            $district=trim((string)($o->district ?? ''));
+            return (int)($deliverySettings['districts'][$district] ?? (strcasecmp($district,'Dhaka')===0 ? ($deliverySettings['dhaka'] ?? 0) : ($deliverySettings['outside'] ?? 0)));
+        };
+        $freeDeliveryOrders=$paid->filter(fn($o)=>$o->delivery_charge<=0 && $o->delivery_cost<=0);
+        $estimatedFreeDeliveryCosts=$freeDeliveryOrders->sum(fn($o)=>$standardDeliveryFee($o));
         $refunds=$paid->sum('refunded_amount');
         $knownDeliveryCostOrders=$paid->filter(fn($o)=>$o->delivery_cost>0)->count();
         $products=DB::table('products')->whereNull('deleted_at');
@@ -26,7 +36,8 @@ class ReportController extends Controller {
             'pending_orders'=>DB::table('orders')->whereIn('status',['new','pending'])->count(),'customers'=>DB::table('customers')->count(),
             'total_sales'=>$paid->count(),'revenue'=>$revenue,'cogs'=>$cogs,'gross_profit'=>$revenue-$cogs,
             'delivery_fees_collected'=>$deliveryFees,'actual_delivery_costs'=>$actualDeliveryCosts,'delivery_cost_recorded_orders'=>$knownDeliveryCostOrders,'delivery_cost_unknown_orders'=>$paid->count()-$knownDeliveryCostOrders,
-            'estimated_net_profit'=>$revenue-$cogs+$deliveryFees-$actualDeliveryCosts-$refunds,
+            'estimated_net_profit'=>$revenue-$cogs+$deliveryFees-$actualDeliveryCosts-$estimatedFreeDeliveryCosts-$refunds,
+            'estimated_free_delivery_costs'=>$estimatedFreeDeliveryCosts,'free_delivery_orders'=>$freeDeliveryOrders->count(),
             'delivery_costs'=>$actualDeliveryCosts,'discounts'=>$paid->sum('discount'),'refunds'=>$refunds,
             'series'=>$paid->groupBy(fn($o)=>substr($o->created_at,0,10))->map(fn($group,$date)=>['date'=>$date,'revenue'=>$group->sum('subtotal')-$group->sum('discount')])->values(),
             'best_selling'=>$items->groupBy('variant_id')->map(fn($rows)=>['name'=>$rows->first()->name.' / '.$rows->first()->variant,'quantity'=>$rows->sum('quantity'),'revenue'=>$rows->sum(fn($i)=>$i->quantity*$i->price)])->sortByDesc('quantity')->values(),

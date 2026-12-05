@@ -50,7 +50,7 @@ class ManagementController extends Controller {
     public function settings() { return DB::table('settings')->get()->mapWithKeys(fn($s)=>[$s->key=>json_decode($s->value,true)]); }
     public function saveSettings(Request $r,string $key) {
         $rules=match($key) {
-            'delivery'=>['dhaka'=>'required|integer|min:0','outside'=>'required|integer|min:0','free_above'=>'nullable|integer|min:0','districts'=>'array','districts.*'=>'integer|min:0'],
+            'delivery'=>['dhaka'=>'required|integer|min:0','outside'=>'required|integer|min:0','free_above'=>'nullable|integer|min:0','districts'=>'array','districts.*'=>'integer|min:0','free_offer_enabled'=>'nullable|boolean','free_offer_amount'=>'nullable|integer|min:0','free_offer_scope'=>'nullable|in:any,product','free_offer_product_id'=>'nullable|integer|min:1'],
             'contact'=>['phone'=>'nullable|string|max:30','whatsapp'=>'nullable|regex:/^[0-9]{8,15}$/','email'=>'nullable|email','address'=>'nullable|string|max:1000','facebook'=>'nullable|url:https','instagram'=>'nullable|url:https'],
             'appearance'=>['announcement'=>'nullable|string|max:500','logo'=>'nullable|string|max:2048','favicon'=>'nullable|string|max:2048','footer'=>'nullable|string|max:2000','primary'=>'nullable|regex:/^#[0-9a-fA-F]{6}$/','accent'=>'nullable|regex:/^#[0-9a-fA-F]{6}$/','seo_title'=>'nullable|string|max:255','seo_description'=>'nullable|string|max:1000','hero_title'=>'nullable|string|max:255','hero_image'=>'nullable|string|max:2048','hero_text'=>'nullable|string|max:1000','sections'=>'array','sections.*'=>'in:honey,gur-sweets,oil,ghee,spices-seeds,organic-food','hidden_sections'=>'array','hidden_sections.*'=>'string|max:100'],
             'notifications'=>[

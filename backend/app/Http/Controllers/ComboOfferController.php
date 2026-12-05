@@ -103,7 +103,7 @@ class ComboOfferController extends Controller {
                 ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.free_delivery_min_quantity', 'v.image as variant_image', 'p.name as product_name', 'p.images')
                 ->get();
 
-            if ($savedItemCount < 2 || $items->count() !== $savedItemCount) return null;
+            if ($savedItemCount < 1 || $items->count() !== $savedItemCount) return null;
             $regularPrice = $items->sum(fn($item) => (int)$item->price * (int)$item->quantity);
             return [
                 'id' => (int)$offer->id,
@@ -142,7 +142,7 @@ class ComboOfferController extends Controller {
             'image' => 'sometimes|nullable|string|max:2048',
             'featured' => 'sometimes|boolean',
             'free_delivery' => 'sometimes|boolean',
-            'items' => 'required|array|min:2|max:20',
+            'items' => 'required|array|min:1|max:20',
             'items.*.variant_id' => 'required|integer|distinct|exists:variants,id',
             'items.*.quantity' => 'required|integer|min:1|max:100',
         ]);

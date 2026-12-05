@@ -13,6 +13,7 @@ class ProductController extends Controller {
     }
     public function detail(int $id) {
         $p=DB::table('products')->find($id); abort_unless($p,404);
+        $p->out_of_stock=(bool)($p->out_of_stock ?? false);
         foreach (['features','images','tags','legacy'] as $key) $p->$key=json_decode($p->$key??'[]',true);
         $p->variants=DB::table('variants')->where('product_id',$id)->get()->map(function($variant) {
             $variant->free_delivery=(bool)$variant->free_delivery;
@@ -98,7 +99,7 @@ class ProductController extends Controller {
         });
     }
     public function action(Request $r, int $id) {
-        $r->validate(['action'=>'required|in:archive,restore,duplicate,toggle-active,activate,deactivate']); $p=$this->detail($id);
+        $r->validate(['action'=>'required|in:archive,restore,duplicate,toggle-active,activate,deactivate,toggle-stock,stock-in,stock-out']); $p=$this->detail($id);
         return DB::transaction(function() use($r,$id,$p) {
             if (in_array($r->action, ['toggle-active', 'activate', 'deactivate'])) {
                 $newActive = match($r->action) {
@@ -115,10 +116,24 @@ class ProductController extends Controller {
                 CatalogController::clearCache();
                 return ['message' => 'Product ' . ($newActive ? 'activated' : 'deactivated'), 'active' => $newActive];
             }
+            if (in_array($r->action, ['toggle-stock', 'stock-in', 'stock-out'])) {
+                $newOutOfStock = match($r->action) {
+                    'stock-out' => true,
+                    'stock-in' => false,
+                    default => !$p->out_of_stock,
+                };
+                DB::table('products')->where('id', $id)->update([
+                    'out_of_stock' => $newOutOfStock,
+                    'updated_at' => now(),
+                ]);
+                Audit::record('product.' . ($newOutOfStock ? 'stock-out' : 'stock-in'), 'product', $id);
+                CatalogController::clearCache();
+                return ['message' => 'Product marked ' . ($newOutOfStock ? 'out of stock' : 'in stock'), 'out_of_stock' => $newOutOfStock];
+            }
             if($r->action==='duplicate') {
                 $data=(array)DB::table('products')->find($id); unset($data['id']);
                 $data['slug'].='-copy-'.strtolower(\Illuminate\Support\Str::random(6)); $data['name'].=' (Copy)';
-                $data['active']=false; $data['deleted_at']=null; $data['created_at']=now(); $data['updated_at']=now();
+                $data['active']=false; $data['out_of_stock']=false; $data['deleted_at']=null; $data['created_at']=now(); $data['updated_at']=now();
                 $new=DB::table('products')->insertGetId($data);
                 foreach($p->variants as $v) {
                     $v=(array)$v; unset($v['id']); $v['product_id']=$new; $v['sku'].='-'.strtolower(\Illuminate\Support\Str::random(6));

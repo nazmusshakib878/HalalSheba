@@ -37,7 +37,7 @@ class CatalogController extends Controller {
                         'categorySlug' => $category->slug ?? 'organic-food',
                         'brand' => $brands[$p->brand_id]->name ?? 'Halal Sheba',
                         'weight' => $v->name ?? '',
-                        'inStock' => true,
+                        'inStock' => !(bool)($p->out_of_stock ?? false),
                         'featured' => (bool)$p->featured,
                         'isTopSelling' => (bool)$p->bestseller,
                         'badgeLeft' => $p->new_arrival ? 'New Arrival' : ($p->bestseller ? 'Best Selling' : null),
@@ -57,7 +57,7 @@ class CatalogController extends Controller {
                             'regularPrice' => $v->regular_price ? $v->regular_price / 100 : null,
                             'freeDelivery' => (int)($v->free_delivery_min_quantity ?? 0) > 0,
                             'freeDeliveryMinQuantity' => (int)($v->free_delivery_min_quantity ?? 0),
-                            'available' => max(50, (int)($v->physical - $v->reserved)),
+                            'available' => !empty($p->out_of_stock) ? 0 : max(50, (int)($v->physical - $v->reserved)),
                             'image' => $v->image,
                         ])->values(),
                     ];
