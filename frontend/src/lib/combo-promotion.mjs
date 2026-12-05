@@ -1,16 +1,16 @@
 export function getFeaturedComboOffer(offers) {
-  return offers.find((offer) => offer.active && offer.featured && offer.inStock && offer.items.length >= 2) ?? null;
+  return offers.find((offer) => offer.active && offer.featured && offer.inStock && offer.items.length >= 1) ?? null;
 }
 
 export function getHeaderComboOffers(offers) {
   return offers
-    .filter((offer) => offer.active && offer.inStock && offer.items.length >= 2)
+    .filter((offer) => offer.active && offer.inStock && offer.items.length >= 1)
     .sort((a, b) => Number(b.featured) - Number(a.featured));
 }
 
 export function getOtherAvailableComboOffers(offers) {
   const featured = getFeaturedComboOffer(offers);
-  return offers.filter((offer) => offer.active && offer.inStock && offer.items.length >= 2 && offer.id !== featured?.id);
+  return offers.filter((offer) => offer.active && offer.inStock && offer.items.length >= 1 && offer.id !== featured?.id);
 }
 
 export function buildComboOfferPayload(form) {
