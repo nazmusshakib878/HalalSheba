@@ -72,6 +72,11 @@ export function ProductCard({ product }: ProductCardProps) {
             {freeDeliveryLabel}
           </span>
         )}
+        {!product.inStock && (
+          <span className="absolute left-2 bottom-2 rounded-full bg-red-600 px-2 py-1 text-[9px] font-bold text-white shadow-sm sm:text-[10px]">
+            Out of Stock
+          </span>
+        )}
       </div>
 
       {/* Product Info + Add To Cart */}
@@ -121,7 +126,15 @@ export function ProductCard({ product }: ProductCardProps) {
           )}
         </div>
 
-        {hasVariants ? (
+        {!product.inStock ? (
+          <button
+            type="button"
+            disabled
+            className="mt-3 sm:mt-4 w-full inline-flex items-center justify-center gap-1.5 min-h-11 py-2 px-2 text-[12px] sm:text-[13px] font-semibold bg-slate-200 text-slate-500 cursor-not-allowed rounded-xl"
+          >
+            <span>Out of Stock</span>
+          </button>
+        ) : hasVariants ? (
           <button
             type="button"
             onClick={() =>
