@@ -210,8 +210,8 @@ export function Settings() {
                   <input
                     name="admin_email"
                     type="email"
-                    placeholder="n.shakib2027@gmail.com"
-                    defaultValue={data.notifications?.admin_email ?? 'n.shakib2027@gmail.com'}
+                    placeholder="halalsheba25@gmail.com"
+                    defaultValue={data.notifications?.admin_email ?? 'halalsheba25@gmail.com'}
                   />
                 </label>
 
@@ -220,8 +220,8 @@ export function Settings() {
                   <input
                     name="smtp_user"
                     type="email"
-                    placeholder="n.shakib2027@gmail.com"
-                    defaultValue={data.notifications?.smtp_user ?? 'n.shakib2027@gmail.com'}
+                    placeholder="halalsheba25@gmail.com"
+                    defaultValue={data.notifications?.smtp_user ?? 'halalsheba25@gmail.com'}
                   />
                 </label>
 
@@ -244,7 +244,7 @@ export function Settings() {
                   <li>গুগল যে ১৬ অক্ষরের একটি কোড দিবে, সেটি কপি করে উপরের <strong>Google App Password</strong> বক্সে পেস্ট করে নিচে <strong>সেটিংস সংরক্ষণ করুন</strong>।</li>
                 </ol>
                 <div style={{ marginTop: 6, fontWeight: 500 }}>
-                  ✅ ব্যাস! এরপর থেকে যে কেউ অর্ডার করলেই আপনার ফোনে <strong>nazmusshakib335@gmail.com</strong> এ সরাসরি রিমাইন্ডার ইমেইল চলে আসবে।
+                  ✅ ব্যাস! এরপর থেকে যে কেউ অর্ডার করলেই <strong>halalsheba25@gmail.com</strong> এ সরাসরি রিমাইন্ডার ইমেইল চলে আসবে।
                 </div>
               </div>
             </div>
