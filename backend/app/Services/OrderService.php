@@ -33,7 +33,12 @@ class OrderService {
                     ->select('ci.quantity as component_quantity', 'v.*', 'p.name as product_name', 'p.slug as product_slug', 'p.legacy as product_legacy')
                     ->get();
                 $savedComponentCount = DB::table('combo_offer_items')->where('combo_offer_id', $combo->id)->count();
-                abort_unless($savedComponentCount >= 2 && $components->count() === $savedComponentCount, 422, 'Combo offer no longer has all required items.');
+                abort_unless($savedComponentCount >= 1 && $components->count() === $savedComponentCount, 422, 'Combo offer no longer has all required items.');
+                $comboOutOfStock = DB::table('combo_offer_items as ci')
+                    ->join('variants as v', 'v.id', '=', 'ci.variant_id')
+                    ->join('products as p', 'p.id', '=', 'v.product_id')
+                    ->where('ci.combo_offer_id', $combo->id)->where('p.out_of_stock', true)->exists();
+                abort_if($comboOutOfStock, 422, 'This combo offer contains an out of stock product.');
 
                 $componentTotal = 0;
                 foreach ($components as $v) {
@@ -67,6 +72,7 @@ class OrderService {
             abort_unless($v, 422, 'Product variant unavailable.');
             $product = DB::table('products')->where('id', $v->product_id)->where('active', true)->whereNull('deleted_at')->first();
             abort_unless($product, 422, 'Product unavailable.');
+            abort_if(!empty($product->out_of_stock), 422, 'This product is out of stock.');
             $legacy = json_decode($product->legacy ?? '{}', true) ?: [];
             $minimum = (int)($legacy['minimum_order_quantity'] ?? ($product->slug === 'satkhira-aam' ? 5 : 1));
             abort_if($qty < $minimum, 422, "Minimum order quantity for {$v->name} is {$minimum}.");
@@ -97,6 +103,29 @@ class OrderService {
 
         if ($hasFreeDeliveryPromotion || ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove)) {
             $deliveryCharge = 0;
+        }
+
+        // Admin "Free Delivery Offer": free delivery when the order reaches a
+        // taka threshold - either on the whole order (scope "any") or on the
+        // total of one admin-selected product (scope "product").
+        if ($deliveryCharge > 0 && !empty($deliverySettings['free_offer_enabled'])) {
+            $offerAmount = (int)($deliverySettings['free_offer_amount'] ?? 0);
+            if ($offerAmount > 0) {
+                if (($deliverySettings['free_offer_scope'] ?? 'any') === 'product') {
+                    $offerProductId = (int)($deliverySettings['free_offer_product_id'] ?? 0);
+                    $offerProductTotal = 0;
+                    foreach ($items as $item) {
+                        if ((int)($item['variant']->product_id ?? 0) === $offerProductId) {
+                            $offerProductTotal += (int)$item['variant']->price * (int)$item['quantity'];
+                        }
+                    }
+                    if ($offerProductId > 0 && $offerProductTotal >= $offerAmount) {
+                        $deliveryCharge = 0;
+                    }
+                } elseif ($payableSubtotal >= $offerAmount) {
+                    $deliveryCharge = 0;
+                }
+            }
         }
 
         // Calculate discount from coupon if provided
