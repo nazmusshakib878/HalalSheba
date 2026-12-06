@@ -163,9 +163,9 @@ input[type="range"].hs-range::-moz-range-thumb {
 .store-header-cart:hover { border-color:#d6decf; }
 .store-main-nav { background:linear-gradient(90deg,#103b2d,#174b39 50%,#103b2d); box-shadow:0 5px 15px rgba(16,54,40,.12); }
 .store-main-nav-inner { min-height:46px; }
-.store-main-nav ul { justify-content:center; gap:clamp(8px,1.8vw,28px); }
+.store-main-nav ul { justify-content:space-between; gap:8px; }
 .store-nav-link { position:relative; color:rgba(255,255,255,.88); }
-.store-nav-link::after { content:""; position:absolute; left:12px; right:12px; bottom:5px; height:2px; border-radius:2px; background:#d7b56d; transform:scaleX(0); transform-origin:center; transition:transform .2s; }
+.store-nav-link::after { content:""; position:absolute; left:6px; right:6px; bottom:5px; height:2px; border-radius:2px; background:#d7b56d; transform:scaleX(0); transform-origin:center; transition:transform .2s; }
 .store-nav-link:hover::after,.store-nav-link.text-amber-300::after { transform:scaleX(1); }
 .store-main-nav li > a:hover { color:#f4d995; }
 .store-header .store-mobile-search { background:#fffdf8; }
