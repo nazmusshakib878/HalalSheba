@@ -23,7 +23,7 @@ export function RotiMakerSection() {
   return (
     <ProductCarouselSection
       title="নতুন পণ্য"
-      viewAllHref={`/products/${product.slug}`}
+      viewAllHref="/collections/all-products"
       products={[product]}
       direction="left"
     />

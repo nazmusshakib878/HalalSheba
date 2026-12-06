@@ -36,6 +36,7 @@ export function Header() {
   const [logoError, setLogoError] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
 
   const searchResults = useMemo(() => {
@@ -59,7 +60,14 @@ export function Header() {
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+      // Both the desktop and the mobile search containers count as "inside":
+      // the mobile dropdown lives outside the desktop container, and closing
+      // on mousedown (which fires before click on touch devices) unmounted
+      // the suggestion link before its click could navigate.
+      const inSearch =
+        (searchRef.current && searchRef.current.contains(e.target as Node)) ||
+        (mobileSearchRef.current && mobileSearchRef.current.contains(e.target as Node));
+      if (!inSearch) {
         setSearchFocused(false);
       }
       if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
@@ -123,7 +131,7 @@ export function Header() {
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open category menu"
-              className="lg:hidden p-1.5 -ml-1 rounded-md text-[#222831] hover:bg-gray-100 cursor-pointer"
+              className="xl:hidden p-1.5 -ml-1 rounded-md text-[#222831] hover:bg-gray-100 cursor-pointer"
             >
               <MenuLinesIcon className="h-6 w-6" />
             </button>
@@ -328,7 +336,7 @@ export function Header() {
         </div>
 
         {/* Mobile Search Bar */}
-        <div className="store-mobile-search sm:hidden px-3 pb-3 relative">
+        <div ref={mobileSearchRef} className="store-mobile-search sm:hidden px-3 pb-3 relative">
           <form onSubmit={handleSearchSubmit} className="relative flex items-center">
             <input
               type="text"
@@ -404,13 +412,16 @@ export function Header() {
         </div>
       </header>
 
-      {/* Sticky Main Navigation Bar */}
+      {/* Sticky Main Navigation Bar — full category nav only from xl up:
+          below that the links cannot all fit and the compact (hamburger)
+          menu is used instead. Link padding/gaps are kept tight so every
+          destination fits inside the 1320px container at 1280px. */}
       <nav
         aria-label="Main Categories"
-        className="store-main-nav sticky top-0 z-50 text-white hidden lg:block"
+        className="store-main-nav sticky top-0 z-50 text-white hidden xl:block"
       >
-        <div className="store-main-nav-inner mx-auto max-w-[1320px] px-6 flex items-center justify-between min-h-[48px]">
-          <ul className="flex items-center justify-between w-full gap-2">
+        <div className="store-main-nav-inner mx-auto max-w-[1320px] px-4 flex items-center justify-between min-h-[48px]">
+          <ul className="flex items-center justify-between w-full gap-1">
             {NAV_ITEMS.map((item) => {
               const isActive =
                 pathname === item.href ||
@@ -428,14 +439,14 @@ export function Header() {
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 py-3 px-2 text-[14px] font-medium whitespace-nowrap transition-colors text-white hover:text-amber-300"
+                      className="inline-flex items-center gap-1 py-3 px-1.5 text-[14px] font-medium whitespace-nowrap transition-colors text-white hover:text-amber-300"
                     >
                       <span>{item.label}</span>
                     </a>
                   ) : (
                     <Link
                       href={item.href}
-                      className={`store-nav-link inline-flex items-center gap-1 py-3 px-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                      className={`store-nav-link inline-flex items-center gap-1 py-3 px-1.5 text-[13px] font-medium whitespace-nowrap transition-colors ${
                         item.highlight || isActive
                           ? "text-amber-300 font-bold"
                           : "text-white hover:text-amber-300"
@@ -468,7 +479,7 @@ export function Header() {
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] flex lg:hidden">
+        <div className="fixed inset-0 z-[100] flex xl:hidden">
           <div
             className="fixed inset-0 bg-black/50"
             onClick={() => setMobileMenuOpen(false)}
