@@ -166,7 +166,7 @@ export default function LoginPage() {
                       {formatTakaDecimals(order.total)} BDT
                     </span>
                     <Link
-                      href={`/track/order?id=${encodeURIComponent(order.orderId)}`}
+                      href={`/track/order?reference=${encodeURIComponent(order.orderId)}&phone=${encodeURIComponent(order.phone)}`}
                       className="rounded bg-[#041f1e] px-3 py-1 text-xs font-semibold text-white hover:bg-[#08312f]"
                     >
                       Track
