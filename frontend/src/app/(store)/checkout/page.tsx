@@ -231,6 +231,9 @@ function CheckoutInner() {
   const halfAmount = Math.round(total / 2);
   const payNow = payPlan === "full" ? total : payPlan === "half" ? halfAmount : 0;
   const dueOnDelivery = total - payNow;
+  // The payment summary is derived from the SELECTED plan, never hard-coded:
+  // Full/50% Pay are bKash (Send Money) plans; only the COD plan is cash.
+  const planMethodLabel = payPlan === "cod" ? "Cash on Delivery" : payPlan === "full" ? "bKash (Send Money) — Full Pay" : "bKash (Send Money) — 50% Pay";
   React.useEffect(()=>{setQuote(null);setAppliedPromo(null);},[subtotal,district,hasFreeDeliveryItem,freeOfferApplies]);
   const handleApplyCoupon=async(e:React.FormEvent)=>{
     e.preventDefault();
@@ -429,7 +432,7 @@ function CheckoutInner() {
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
             <Link
-              href={`/track/order?id=${encodeURIComponent(completedOrder.orderId)}`}
+              href={`/track/order?reference=${encodeURIComponent(completedOrder.orderId)}&phone=${encodeURIComponent(completedOrder.phone)}`}
               className="rounded-md bg-[#041f1e] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#08312f]"
             >
               Track This Order
@@ -820,26 +823,40 @@ function CheckoutInner() {
                 <span><strong className="text-gray-700">Cash on Delivery</strong> is available for all products and districts.</span>
               </p>
 
-              {/* Pay With strip — only the methods this store actually accepts */}
+              {/* Pay With strip — only the methods this store actually accepts,
+                  with the method of the SELECTED plan highlighted */}
               <div className="flex flex-wrap items-center gap-2 rounded-md border border-gray-100 bg-gray-50/70 px-3 py-2.5">
                 <span className="text-xs font-semibold text-gray-500">Pay With</span>
-                <span className="flex items-center gap-1.5 rounded-md border border-pink-200 bg-white px-2.5 py-1.5">
+                <span aria-current={paymentMethod === "bkash" ? "true" : undefined} className={`flex items-center gap-1.5 rounded-md border border-pink-200 bg-white px-2.5 py-1.5 ${paymentMethod === "bkash" ? "ring-2 ring-[#157347] ring-offset-1" : "opacity-50"}`}>
                   <BkashIcon className="h-5 w-5" />
                   <span className="text-xs font-bold text-[#e2136e]">bKash</span>
+                  {paymentMethod === "bkash" && <span className="text-[10px] font-bold text-[#157347]">✓ Selected</span>}
                 </span>
-                <span className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-700">
+                <span aria-current={paymentMethod === "cod" ? "true" : undefined} className={`flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-700 ${paymentMethod === "cod" ? "ring-2 ring-[#157347] ring-offset-1" : "opacity-50"}`}>
                   <CashIcon className="h-4 w-4 text-amber-600" />
                   Cash on Delivery
+                  {paymentMethod === "cod" && <span className="text-[10px] font-bold text-[#157347]">✓ Selected</span>}
                 </span>
               </div>
 
-              {/* Current payment amount + progress bar */}
+              {/* Payment summary — method, due now and due at delivery all
+                  follow the selected plan */}
               <div className="rounded-lg bg-[#eef7f0] px-3.5 py-3">
-                <div className="flex items-center justify-between text-[13px]">
-                  <span className="text-gray-600">Your current payment amount</span>
-                  <span className="font-bold text-gray-900">{formatTakaDecimals(payNow)}</span>
+                <div className="space-y-1.5 text-[13px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">Payment method</span>
+                    <span className="font-bold text-gray-900">{planMethodLabel}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">Pay now</span>
+                    <span className="font-bold text-gray-900">{formatTakaDecimals(payNow)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-600">Due at delivery</span>
+                    <span className="font-bold text-gray-900">{formatTakaDecimals(dueOnDelivery)}</span>
+                  </div>
                 </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
                   <div
                     className="h-full rounded-full bg-[#157347] transition-all"
                     style={{ width: `${total > 0 ? Math.round((payNow / total) * 100) : 0}%` }}
