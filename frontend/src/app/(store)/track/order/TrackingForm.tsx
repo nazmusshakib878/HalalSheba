@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 
 function formatBdDate(dateStr: string | null | undefined, options?: Intl.DateTimeFormatOptions) {
@@ -128,46 +129,73 @@ function getStatusBadge(status: string) {
 export function TrackingForm() {
   const [phone, setPhone] = useState("");
   const [reference, setReference] = useState("");
-  const [orders, setOrders] = useState<TrackedOrder[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [copied, setCopied] = useState(false);
+  const searchParams = useSearchParams();
+  const autoTrackedRef = useRef(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phone.trim() && !reference.trim()) {
-      setError("অনুগ্রহ করে মোবাইল নম্বর অথবা অর্ডার নম্বর লিখুন।");
-      return;
-    }
-
+  const runTrack = async (phoneValue: string, referenceValue: string) => {
     setBusy(true);
     setError("");
-    setOrders([]);
-    setSelectedIndex(0);
+    setOrder(null);
 
     try {
       const data = await api<TrackResponse>("track", {
         method: "POST",
         body: JSON.stringify({
-          phone: phone.trim() || undefined,
-          reference: reference.trim() || undefined,
+          phone: phoneValue,
+          reference: referenceValue,
         }),
       });
 
-      const list = data.orders && data.orders.length > 0 ? data.orders : [data as unknown as TrackedOrder];
-      setOrders(list);
+      // The server returns exactly one order when the phone + reference pair matches.
+      const single = data.orders && data.orders.length > 0 ? data.orders[0] : (data as unknown as TrackedOrder);
+      setOrder(single);
       setHasSearched(true);
     } catch (err) {
-      setError((err as Error).message || "অর্ডারটি পাওয়া যায়নি। অনুগ্রহ করে সঠিক তথ্য দিন।");
+      // Server messages are already generic: a mismatched pair returns the
+      // "no order matched" message without revealing which field was wrong,
+      // and a missing field returns the "fill both fields" prompt.
+      setError((err as Error).message || "দেওয়া তথ্যের সঙ্গে কোনো অর্ডার মেলেনি।");
       setHasSearched(true);
     } finally {
       setBusy(false);
     }
   };
 
-  const currentOrder = orders[selectedIndex];
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!phone.trim() || !reference.trim()) {
+      setError("অনুগ্রহ করে মোবাইল নম্বর এবং অর্ডার রেফারেন্স দুটোই লিখুন।");
+      return;
+    }
+
+    await runTrack(phone.trim(), reference.trim());
+  };
+
+  // Arriving from the confirmation page's "Track This Order" link (or the account
+  // order list): both values arrive as query params, so prefill the form and run
+  // the lookup automatically. A legacy ?id= param only prefills the reference;
+  // the customer still has to type the phone number.
+  useEffect(() => {
+    if (autoTrackedRef.current) return;
+    autoTrackedRef.current = true;
+
+    const phoneParam = searchParams.get("phone")?.trim() ?? "";
+    const referenceParam = (searchParams.get("reference") ?? searchParams.get("id"))?.trim() ?? "";
+
+    if (referenceParam) setReference(referenceParam);
+    if (phoneParam) setPhone(phoneParam);
+    if (phoneParam && referenceParam) {
+      void runTrack(phoneParam, referenceParam);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  const currentOrder = order;
   const stepIndex = currentOrder ? getStatusIndex(currentOrder.status) : 0;
   const isCancelled = currentOrder && ["cancelled", "returned", "refunded"].includes(currentOrder.status.toLowerCase());
 
@@ -191,8 +219,9 @@ export function TrackingForm() {
             Track Your Order
           </h1>
           <p className="text-sm sm:text-base text-gray-600 max-w-lg mx-auto">
-            অর্ডারের রেফারেন্স নম্বর ভুলে গেছেন? কোনো সমস্যা নেই! শুধুমাত্র আপনার{" "}
-            <span className="font-semibold text-emerald-700">মোবাইল নম্বর</span> লিখেই আপনার অর্ডারের বর্তমান অবস্থা দেখুন।
+            আপনার অর্ডারের বর্তমান অবস্থা দেখতে চেকআউটের সময় দেওয়া{" "}
+            <span className="font-semibold text-emerald-700">মোবাইল নম্বর</span> এবং অর্ডার কনফার্মেশন পেজে পাওয়া{" "}
+            <span className="font-semibold text-emerald-700">অর্ডার রেফারেন্স</span> — দুটোই লিখুন।
           </p>
         </div>
 
@@ -211,18 +240,19 @@ export function TrackingForm() {
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  required
                   placeholder="যেমন: 01700000000"
                   className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:border-[#f48721] focus:ring-2 focus:ring-[#f48721]/20 outline-none text-base transition-all"
                 />
               </div>
               <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1 font-medium">
-                ✓ শুধু মোবাইল নম্বর দিয়েই অর্ডার খুঁজে পাওয়া যাবে
+                ✓ চেকআউটের সময় যে মোবাইল নম্বর দিয়েছিলেন, সেটি লিখুন
               </p>
             </div>
 
             <div className="pt-1">
-              <label className="block text-xs font-medium text-gray-500 mb-1">
-                অর্ডার নম্বর বা রেফারেন্স (Order ID / Reference — ঐচ্ছিক)
+              <label className="block text-sm font-semibold text-gray-700 mb-1">
+                অর্ডার রেফারেন্স (Order Reference) <span className="text-[#f48721]">*</span>
               </label>
               <div className="relative">
                 <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm">
@@ -232,8 +262,9 @@ export function TrackingForm() {
                   type="text"
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  placeholder="যেমন: 10 বা রেফারেন্স কোড (যদি জানা থাকে)"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-gray-200 focus:border-[#f48721] focus:ring-1 focus:ring-[#f48721] outline-none text-sm text-gray-700 transition-all placeholder:text-gray-400"
+                  required
+                  placeholder="কনফার্মেশন পেজে পাওয়া রেফারেন্স কোডটি লিখুন"
+                  className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:border-[#f48721] focus:ring-2 focus:ring-[#f48721]/20 outline-none text-base transition-all"
                 />
               </div>
             </div>
@@ -269,45 +300,8 @@ export function TrackingForm() {
         </div>
 
         {/* Results Section */}
-        {orders.length > 0 && currentOrder && (
+        {currentOrder && (
           <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* Multiple Orders Selector */}
-            {orders.length > 1 && (
-              <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs">
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-                  আপনার {orders.length}টি অর্ডার পাওয়া গেছে (অর্ডার সিলেক্ট করুন):
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {orders.map((ord, idx) => {
-                    const badge = getStatusBadge(ord.status);
-                    const isSelected = idx === selectedIndex;
-                    return (
-                      <button
-                        key={ord.id || ord.reference}
-                        onClick={() => setSelectedIndex(idx)}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-all text-left flex items-center gap-2 cursor-pointer ${
-                          isSelected
-                            ? "bg-emerald-800 text-white border-emerald-800 shadow-xs"
-                            : "bg-gray-50 hover:bg-gray-100 border-gray-200 text-gray-700"
-                        }`}
-                      >
-                        <span className="font-bold">অর্ডার #{ord.id || ord.reference.slice(0, 8)}</span>
-                        <span>•</span>
-                        <span>৳{(ord.total / 100).toLocaleString("en-IN")}</span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] ${
-                            isSelected ? "bg-white/20 text-white" : badge.bg
-                          }`}
-                        >
-                          {badge.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* Active Order Card */}
             <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-xs">
               {/* Card Header */}
@@ -566,7 +560,7 @@ export function TrackingForm() {
             <div>
               <p className="font-bold mb-0.5">সহজ ট্র্যাকিং সুবিধা:</p>
               <p className="text-emerald-800/90 leading-relaxed">
-                চেকআউট করার সময় যে মোবাইল নম্বর দিয়েছেন, সেই নম্বরটি উপরের বক্সে লিখে{" "}
+                চেকআউট করার সময় যে মোবাইল নম্বর দিয়েছেন এবং অর্ডার কনফার্মেশন পেজে পাওয়া রেফারেন্স নম্বরটি উপরের বক্স দুটিতে লিখে{" "}
                 <span className="font-semibold">"অর্ডার ট্র্যাক করুন"</span> বাটনে চাপ দিন। আপনার অর্ডারের বর্তমান অবস্থা, পণ্য বিবরণ এবং কুরিয়ার স্ট্যাটাস সাথে সাথে দেখতে পাবেন।
               </p>
             </div>
