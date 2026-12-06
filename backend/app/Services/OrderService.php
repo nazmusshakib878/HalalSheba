@@ -181,7 +181,7 @@ class OrderService {
             ];
         }
 
-        return DB::transaction(function() use ($d, $items, $subtotal, $storedDiscount, $deliveryCharge, $total, $couponId, $isAdmin) {
+        $newOrder = DB::transaction(function() use ($d, $items, $subtotal, $storedDiscount, $deliveryCharge, $total, $couponId, $isAdmin) {
             $idempotencyKey = $d['idempotency_key'] ?? (string)\Illuminate\Support\Str::uuid();
             $existing = DB::table('orders')->where('idempotency_key', $idempotencyKey)->first();
             if ($existing) return $existing;
@@ -289,7 +289,7 @@ class OrderService {
         try {
             $cust = DB::table('customers')->find($newOrder->customer_id ?? null);
             $oItems = DB::table('order_items')->where('order_id', $newOrder->id)->get()->toArray();
-            NotificationService::sendNewOrderAlert($newOrder, $cust, $oItems);
+            $alertRes = NotificationService::sendNewOrderAlert($newOrder, $cust, $oItems);
         } catch (\Throwable $ne) {
             \Illuminate\Support\Facades\Log::warning("Order notification trigger error: " . $ne->getMessage());
         }

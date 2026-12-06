@@ -105,10 +105,21 @@ class NotificationService {
                         </div>
                     </div>";
 
-                    Mail::html($html, function ($msg) use ($adminEmail, $subject, $smtpUser) {
+                    // Generate the invoice PDF to attach (email still sends if this fails)
+                    $invoicePdf = null;
+                    try {
+                        $invoicePdf = InvoicePdfService::generate($order, $customer, $items);
+                    } catch (\Throwable $pe) {
+                        Log::warning("Invoice PDF generation failed: " . $pe->getMessage());
+                    }
+
+                    Mail::html($html, function ($msg) use ($adminEmail, $subject, $smtpUser, $invoicePdf, $ref) {
                         $msg->to($adminEmail)->subject($subject);
                         if (!empty($smtpUser)) {
                             $msg->from($smtpUser, 'Halal Sheba');
+                        }
+                        if (!empty($invoicePdf)) {
+                            $msg->attachData($invoicePdf, 'invoice-' . $ref . '.pdf', ['mime' => 'application/pdf']);
                         }
                     });
                     $results['email'] = true;
