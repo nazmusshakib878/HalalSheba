@@ -20,11 +20,51 @@ class OrderController extends Controller {
         $o = DB::table('orders')->find($id); abort_unless($o, 404);
         $cust = DB::table('customers')->find($o->customer_id);
         $eval = \App\Services\FraudService::evaluate($o, $cust);
+        $items = DB::table('order_items')->where('order_id', $id)->get();
+
+        // Combo metadata for the admin order view, keyed by combo_offer_id.
+        // For flexible weight-based combos this carries the total weight and
+        // the free-delivery reason so the breakdown can be shown next to the
+        // component rows (which stay plain order_items, as with fixed combos).
+        $combos = [];
+        $comboIds = $items->pluck('combo_offer_id')->filter()->unique()->values()->all();
+        if ($comboIds) {
+            $variantWeights = DB::table('variants')->whereIn('id', $items->pluck('variant_id')->unique()->all())
+                ->select('id', 'name', 'weight_kg')->get()->keyBy('id');
+            foreach (DB::table('combo_offers')->whereIn('id', $comboIds)->get() as $offer) {
+                $comboItems = $items->where('combo_offer_id', $offer->id);
+                $meta = [
+                    'id' => (int)$offer->id,
+                    'name' => $offer->name,
+                    'type' => $offer->type ?? 'fixed',
+                    'free_delivery' => (bool)($offer->free_delivery ?? false),
+                    'subtotal' => (int)$comboItems->sum(fn($item) => (int)$item->price * (int)$item->quantity),
+                ];
+                if (($offer->type ?? 'fixed') === 'flexible_weight') {
+                    $totalWeight = 0.0;
+                    foreach ($comboItems as $item) {
+                        $variant = $variantWeights[$item->variant_id] ?? null;
+                        $weightKg = $variant
+                            ? \App\Services\VariantWeight::resolveKg($variant)
+                            : \App\Services\VariantWeight::parseKg((string)$item->variant);
+                        if ($weightKg !== null) $totalWeight += $weightKg * (int)$item->quantity;
+                    }
+                    $targetWeight = (float)($offer->target_weight_kg ?? 3);
+                    $meta['target_weight_kg'] = $targetWeight;
+                    $meta['total_weight_kg'] = round($totalWeight, 3);
+                    $meta['free_delivery_reason'] = ((bool)$offer->free_delivery && (int)$o->delivery_charge === 0)
+                        ? 'Free delivery — '.\App\Services\VariantWeight::formatKg($targetWeight).' KG jaggery combo completed.'
+                        : null;
+                }
+                $combos[(int)$offer->id] = $meta;
+            }
+        }
 
         return [
             'order' => $o,
             'customer' => $cust,
-            'items' => DB::table('order_items')->where('order_id', $id)->get(),
+            'items' => $items,
+            'combos' => $combos,
             'history' => DB::table('audit_logs')->where('entity', 'order')->where('entity_id', $id)->orderByDesc('id')->get(),
             'fraud' => $eval,
         ];
@@ -41,10 +81,13 @@ class OrderController extends Controller {
                 'advance_amount'=>'nullable|integer|min:0',
                 'source'=>'nullable|in:phone,whatsapp,manual,web',
                 'coupon'=>'nullable|string|max:100','items'=>'required|array|min:1|max:100','items.*.variant_id'=>'nullable|integer',
-                'items.*.combo_offer_id'=>'nullable|integer','items.*.quantity'=>'required|integer|min:1|max:10000']);
+                'items.*.combo_offer_id'=>'nullable|integer','items.*.quantity'=>'required|integer|min:1|max:10000',
+                'items.*.flexible_combo_offer_id'=>'nullable|integer','items.*.selections'=>'nullable|array|max:20',
+                'items.*.selections.*.variant_id'=>'nullable|integer','items.*.selections.*.quantity'=>'nullable|integer|min:1|max:100']);
 
             foreach ($d['items'] as $item) {
-                abort_unless(isset($item['variant_id']) xor isset($item['combo_offer_id']), 422, 'Each order line must contain exactly one product variant or combo offer.');
+                $kinds = (isset($item['variant_id']) ? 1 : 0) + (isset($item['combo_offer_id']) ? 1 : 0) + (isset($item['flexible_combo_offer_id']) ? 1 : 0);
+                abort_unless($kinds === 1, 422, 'Each order line must contain exactly one product variant or combo offer.');
             }
 
             // Validate against fake repeating numbers or insufficient courier address
