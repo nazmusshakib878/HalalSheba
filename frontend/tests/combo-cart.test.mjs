@@ -15,3 +15,26 @@ test('keeps normal cart items serialized as variant lines', () => {
     quantity: 3,
   });
 });
+
+test('serializes a flexible combo line with its selections, one combo per line', () => {
+  assert.deepEqual(
+    toOrderItemPayload({
+      productId: -9,
+      comboOfferId: 9,
+      flexibleCombo: true,
+      quantity: 1,
+      comboSelections: [
+        { variantId: 21, quantity: 2 },
+        { variantId: 22, quantity: 1 },
+      ],
+    }),
+    {
+      flexible_combo_offer_id: 9,
+      quantity: 1,
+      selections: [
+        { variant_id: 21, quantity: 2 },
+        { variant_id: 22, quantity: 1 },
+      ],
+    }
+  );
+});
