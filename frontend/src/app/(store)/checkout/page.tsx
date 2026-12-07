@@ -215,7 +215,14 @@ function CheckoutInner() {
 
   // Delivery Charge calculation
   const subtotal = checkoutItems.reduce((sum,item)=>sum+item.price*item.quantity,0);
-  const hasFreeDeliveryItem=checkoutItems.some(item=>Boolean(item.freeDelivery));
+  // A flexible weight combo frees delivery only for itself: the local
+  // estimate treats it as free delivery when the whole cart is flexible
+  // combos, and in a mixed cart the standard fee stands for the other
+  // items — mirroring the server-side rule in OrderService.
+  const allFlexibleCombo = checkoutItems.length>0 && checkoutItems.every(item=>item.flexibleCombo);
+  const hasFreeDeliveryItem=allFlexibleCombo
+    ? checkoutItems.some(item=>Boolean(item.freeDelivery))
+    : checkoutItems.some(item=>Boolean(item.freeDelivery) && !item.flexibleCombo);
   const delivery = settings.delivery || {};
   const districtFees = (delivery.districts || {}) as Record<string,number>;
   const defaultFee=Number(districtFees[district]??(district==='Dhaka'?delivery.dhaka??0:delivery.outside??0))/100;
