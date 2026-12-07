@@ -93,6 +93,10 @@ export interface ComboOfferItem {
   available: number;
   freeDelivery?: boolean;
   freeDeliveryMinQuantity?: number;
+  /** Flexible weight-based combos only: this variant's weight in KG and
+   * whether it can currently be picked in the builder. */
+  weightKg?: number | null;
+  inStock?: boolean;
 }
 
 export interface ComboOffer {
@@ -108,6 +112,13 @@ export interface ComboOffer {
   freeDelivery?: boolean;
   inStock: boolean;
   items: ComboOfferItem[];
+  /** 'fixed' for classic bundles; 'flexible_weight' for build-your-own
+   * weight combos (e.g. any jaggery totalling exactly 3 KG). */
+  type?: 'fixed' | 'flexible_weight';
+  targetWeightKg?: number;
+  pricingMethod?: 'item_total' | 'fixed_price' | 'discount_amount' | 'discount_percent';
+  /** Taka for discount_amount, a plain percent for discount_percent. */
+  discountValue?: number;
 }
 
 // Variants arrive from the API in database order, which is not always
