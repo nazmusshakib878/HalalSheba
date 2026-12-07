@@ -8,6 +8,7 @@ import { formatTaka, formatTakaDecimals } from "@/data/catalog";
 import { SafeImage } from "@/components/SafeImage";
 import { CloseIcon } from "@/components/Icons";
 import { cartLineId } from "@/lib/combo-cart.mjs";
+import { formatKg } from "@/lib/flexible-combo.mjs";
 
 export function CartDrawer() {
   const { settings } = useCatalog();
@@ -101,7 +102,7 @@ export function CartDrawer() {
               {cart.map((item) => (
                 <div key={cartLineId(item)} className="flex gap-3.5 py-3.5">
                   <Link
-                    href={item.comboOfferId ? '/#combo-offers' : `/products/${item.slug}`}
+                    href={item.flexibleCombo ? '/#flexible-combo' : item.comboOfferId ? '/#combo-offers' : `/products/${item.slug}`}
                     onClick={closeCart}
                     className="h-[70px] w-[70px] shrink-0 rounded-md border border-gray-200 bg-white overflow-hidden"
                   >
@@ -115,7 +116,7 @@ export function CartDrawer() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={item.comboOfferId ? '/#combo-offers' : `/products/${item.slug}`}
+                        href={item.flexibleCombo ? '/#flexible-combo' : item.comboOfferId ? '/#combo-offers' : `/products/${item.slug}`}
                         onClick={closeCart}
                         className="text-[13.5px] font-semibold text-[#222831] hover:text-[#f48721] line-clamp-2 leading-snug"
                       >
@@ -155,7 +156,27 @@ export function CartDrawer() {
                       )}
                     </div>
 
+                    {item.flexibleCombo && item.comboSelections && (
+                      <ul className="mt-1.5 space-y-0.5 text-[11px] leading-relaxed text-gray-500">
+                        {item.comboSelections.map((selection) => (
+                          <li key={selection.variantId} className="flex items-baseline justify-between gap-2">
+                            <span className="line-clamp-1">{selection.productName} ({selection.variantName}) × {selection.quantity}</span>
+                            <span className="shrink-0 font-medium">{formatKg(selection.weightKg * selection.quantity)} KG</span>
+                          </li>
+                        ))}
+                        <li className="flex items-baseline justify-between gap-2 font-semibold text-gray-600">
+                          <span>Total weight: {formatKg(item.comboTotalWeightKg ?? 0)} KG</span>
+                          {item.freeDelivery && <span>Delivery: Free</span>}
+                        </li>
+                      </ul>
+                    )}
+
                     <div className="mt-2 flex items-center justify-between">
+                      {item.flexibleCombo ? (
+                        <span className="text-[11px] font-medium text-gray-500">
+                          Fixed {formatKg(item.comboTargetWeightKg ?? 3)} KG combo — remove and rebuild to change
+                        </span>
+                      ) : (
                       <div className="inline-flex items-center rounded border border-gray-300">
                         <button
                           type="button"
@@ -181,6 +202,7 @@ export function CartDrawer() {
                           +
                         </button>
                       </div>
+                      )}
                       <span className="text-[13px] font-semibold text-[#222831]">
                         {formatTaka(item.price * item.quantity)}
                       </span>
