@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Auth\Events\PasswordReset;
+use App\Services\NotificationService;
 class AuthController extends Controller {
     public function csrf() { return response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'); }
     public function login(Request $r) {
@@ -26,6 +27,7 @@ class AuthController extends Controller {
     }
     public function forgot(Request $r) {
         $r->validate(['email'=>'required|email']);
+        NotificationService::applySettingsMailer();
         Password::sendResetLink($r->only('email'));
         return ['message'=>'If this account exists, a reset link has been sent.'];
     }
