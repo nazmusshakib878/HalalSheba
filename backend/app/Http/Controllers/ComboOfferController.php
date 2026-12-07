@@ -2,8 +2,10 @@
 namespace App\Http\Controllers;
 
 use App\Services\Audit;
+use App\Services\VariantWeight;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ComboOfferController extends Controller {
@@ -30,6 +32,10 @@ class ComboOfferController extends Controller {
                 'image' => $data['image'] ?? null,
                 'featured' => $data['featured'] ?? true,
                 'free_delivery' => $data['free_delivery'] ?? false,
+                'type' => $data['type'] ?? 'fixed',
+                'target_weight_kg' => $data['target_weight_kg'] ?? null,
+                'pricing_method' => $data['pricing_method'] ?? 'item_total',
+                'discount_value' => $data['discount_value'] ?? null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -46,6 +52,11 @@ class ComboOfferController extends Controller {
         abort_unless(DB::table('combo_offers')->where('id', $id)->exists(), 404);
         $current = DB::table('combo_offers')->find($id);
         $request->merge(['free_delivery' => $request->has('free_delivery') ? $request->input('free_delivery') : (bool)$current->free_delivery]);
+        // Keep the flexible-combo configuration on partial updates, the same
+        // way free_delivery is preserved above.
+        foreach (['type', 'target_weight_kg', 'pricing_method', 'discount_value'] as $field) {
+            if (!$request->has($field)) $request->merge([$field => $current->$field ?? null]);
+        }
         $data = $this->validated($request);
         $data = $this->assertValidComponents($data);
 
@@ -61,6 +72,10 @@ class ComboOfferController extends Controller {
                 'image' => array_key_exists('image', $data) ? $data['image'] : $current->image,
                 'featured' => $data['featured'] ?? $current->featured,
                 'free_delivery' => $data['free_delivery'] ?? $current->free_delivery,
+                'type' => $data['type'] ?? ($current->type ?? 'fixed'),
+                'target_weight_kg' => $data['target_weight_kg'] ?? ($current->target_weight_kg ?? null),
+                'pricing_method' => $data['pricing_method'] ?? ($current->pricing_method ?? 'item_total'),
+                'discount_value' => array_key_exists('discount_value', $data) ? $data['discount_value'] : ($current->discount_value ?? null),
                 'updated_at' => now(),
             ]);
             $this->replaceItems($id, $data['items']);
@@ -100,8 +115,12 @@ class ComboOfferController extends Controller {
                 ->join('products as p', 'p.id', '=', 'v.product_id')
                 ->where('ci.combo_offer_id', $offer->id)
                 ->where('v.active', true)->where('p.active', true)->whereNull('p.deleted_at')
-                ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.free_delivery_min_quantity', 'v.image as variant_image', 'p.name as product_name', 'p.images')
+                ->select('ci.quantity', 'v.id as variant_id', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.physical', 'v.reserved', 'v.free_delivery_min_quantity', 'v.weight_kg', 'v.image as variant_image', 'p.name as product_name', 'p.images')
                 ->get();
+
+            if (($offer->type ?? 'fixed') === 'flexible_weight') {
+                return self::publicFlexibleOffer($offer, $items, $savedItemCount);
+            }
 
             if ($savedItemCount < 1 || $items->count() !== $savedItemCount) return null;
             $regularPrice = $items->sum(fn($item) => (int)$item->price * (int)$item->quantity);
@@ -132,7 +151,75 @@ class ComboOfferController extends Controller {
         })->filter()->values()->all();
     }
 
+    /**
+     * Public payload for a flexible weight-based combo. The saved combo items
+     * are the ELIGIBLE variants (their stored quantity is meaningless and is
+     * normalised to 1): customers choose the quantities themselves. Inactive
+     * or weight-less variants are simply left out of the picker instead of
+     * hiding the whole offer the way a broken fixed bundle is hidden.
+     */
+    private static function publicFlexibleOffer(object $offer, $items, int $savedItemCount): ?array {
+        if ($savedItemCount < 1 || $items->isEmpty()) return null;
+
+        // products.out_of_stock exists in production (added by a direct
+        // ALTER) but not in the repo migrations; read it only when present.
+        $outOfStockByProduct = [];
+        if (Schema::hasColumn('products', 'out_of_stock')) {
+            $outOfStockByProduct = DB::table('products')
+                ->whereIn('id', $items->pluck('product_id')->unique()->all())
+                ->pluck('out_of_stock', 'id')->all();
+        }
+
+        $eligible = $items->map(function ($item) use ($outOfStockByProduct) {
+            $weightKg = VariantWeight::resolveKg((object)['name' => $item->variant_name, 'weight_kg' => $item->weight_kg ?? null]);
+            if ($weightKg === null) return null;
+            $available = !empty($outOfStockByProduct[(int)$item->product_id])
+                ? 0
+                : max(0, (int)$item->physical - (int)$item->reserved);
+            return [
+                'variantId' => (int)$item->variant_id,
+                'productId' => (int)$item->product_id,
+                'productName' => $item->product_name,
+                'variantName' => $item->variant_name,
+                'quantity' => 1,
+                'price' => (int)$item->price / 100,
+                'weightKg' => $weightKg,
+                'available' => $available,
+                'inStock' => $available > 0,
+                'freeDelivery' => false,
+                'freeDeliveryMinQuantity' => 0,
+            ];
+        })->filter()->values();
+        if ($eligible->isEmpty()) return null;
+
+        $pricingMethod = $offer->pricing_method ?? 'item_total';
+        $first = $items->first();
+        return [
+            'id' => (int)$offer->id,
+            'name' => $offer->name,
+            'slug' => $offer->slug,
+            'description' => $offer->description ?? '',
+            'type' => 'flexible_weight',
+            'targetWeightKg' => (float)($offer->target_weight_kg ?? 3),
+            'pricingMethod' => $pricingMethod,
+            // For fixed_price, `price` is the combo price in taka. For the
+            // discount methods, discountValue is taka (amount) or a percent.
+            'price' => $pricingMethod === 'fixed_price' ? (int)$offer->price / 100 : 0,
+            'discountValue' => $pricingMethod === 'discount_amount'
+                ? (int)($offer->discount_value ?? 0) / 100
+                : (int)($offer->discount_value ?? 0),
+            'regularPrice' => 0,
+            'image' => $offer->image ?: ($first->variant_image ?: (json_decode($first->images ?? '[]', true)[0] ?? '/icon.png')),
+            'active' => (bool)$offer->active,
+            'featured' => (bool)$offer->featured,
+            'freeDelivery' => (bool)$offer->free_delivery,
+            'inStock' => $eligible->contains(fn($item) => $item['available'] > 0),
+            'items' => $eligible->all(),
+        ];
+    }
+
     private function validated(Request $request): array {
+        $isFlexible = $request->input('type', 'fixed') === 'flexible_weight';
         return $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string|max:2000',
@@ -142,25 +229,65 @@ class ComboOfferController extends Controller {
             'image' => 'sometimes|nullable|string|max:2048',
             'featured' => 'sometimes|boolean',
             'free_delivery' => 'sometimes|boolean',
+            'type' => 'sometimes|in:fixed,flexible_weight',
+            'target_weight_kg' => $isFlexible ? 'required|numeric|min:0.001|max:1000' : 'nullable|numeric|min:0.001|max:1000',
+            'pricing_method' => 'sometimes|in:item_total,fixed_price,discount_amount,discount_percent',
+            'discount_value' => 'nullable|integer|min:0',
             'items' => 'required|array|min:1|max:20',
             'items.*.variant_id' => 'required|integer|distinct|exists:variants,id',
-            'items.*.quantity' => 'required|integer|min:1|max:100',
+            // Flexible offers store eligible variants, not fixed quantities:
+            // their quantity is optional here and normalised to 1 on save.
+            'items.*.quantity' => $isFlexible ? 'nullable|integer|min:1|max:100' : 'required|integer|min:1|max:100',
         ]);
     }
 
     private function assertValidComponents(array $data): array {
         // A free-delivery bundle may omit its price and use the regular item total.
         $data['price'] ??= null;
+        $data['type'] = $data['type'] ?? 'fixed';
         $variantIds = collect($data['items'])->pluck('variant_id')->map(fn($id) => (int)$id)->all();
         $variants = DB::table('variants as v')
             ->join('products as p', 'p.id', '=', 'v.product_id')
             ->whereIn('v.id', $variantIds)->where('v.active', true)->where('p.active', true)->whereNull('p.deleted_at')
-            ->select('v.id', 'v.price')->get()->keyBy('id');
+            ->select('v.id', 'v.price', 'v.name', 'v.weight_kg')->get()->keyBy('id');
         abort_unless($variants->count() === count($variantIds), 422, 'Every combo item must be an active product variant.');
+
+        if ($data['type'] === 'flexible_weight') {
+            // Every eligible variant needs a server-known weight, otherwise
+            // the 3 KG total could never be verified for it.
+            foreach ($variantIds as $variantId) {
+                abort_unless(VariantWeight::resolveKg($variants[$variantId]) !== null, 422, 'Every eligible variant needs a known weight. Set the variant weight (KG) or use a variant name that states its weight, e.g. "1 KG".');
+            }
+            $data['items'] = array_map(fn($item) => ['variant_id' => (int)$item['variant_id'], 'quantity' => 1], $data['items']);
+            $data['target_weight_kg'] = (float)$data['target_weight_kg'];
+            $data['pricing_method'] = $data['pricing_method'] ?? 'item_total';
+            switch ($data['pricing_method']) {
+                case 'fixed_price':
+                    abort_unless($data['price'] !== null, 422, 'A fixed combo price is required for the fixed-price method.');
+                    $data['discount_value'] = null;
+                    break;
+                case 'discount_amount':
+                    abort_unless(($data['discount_value'] ?? null) !== null, 422, 'A discount amount is required for the discount-amount method.');
+                    $data['price'] = 0;
+                    break;
+                case 'discount_percent':
+                    abort_unless(($data['discount_value'] ?? null) !== null && (int)$data['discount_value'] >= 1 && (int)$data['discount_value'] <= 100, 422, 'A discount percentage between 1 and 100 is required for the discount-percentage method.');
+                    $data['price'] = 0;
+                    break;
+                default: // item_total
+                    $data['price'] = 0;
+                    $data['discount_value'] = null;
+            }
+            return $data;
+        }
+
         $currentTotal = collect($data['items'])->sum(fn($item) => (int)$variants[$item['variant_id']]->price * (int)$item['quantity']);
         // Leaving the price blank keeps the bundle at its current item total.
         if ($data['price'] === null) $data['price'] = $currentTotal;
         abort_if((int)$data['price'] > $currentTotal, 422, 'Combo price must be lower than or equal to the current item total.');
+        $data['pricing_method'] = 'item_total';
+        $data['target_weight_kg'] = null;
+        $data['discount_value'] = null;
         return $data;
     }
 
@@ -182,12 +309,21 @@ class ComboOfferController extends Controller {
         $offer->active = (bool)$offer->active;
         $offer->featured = (bool)$offer->featured;
         $offer->free_delivery = (bool)$offer->free_delivery;
+        $offer->type = $offer->type ?? 'fixed';
+        $offer->target_weight_kg = isset($offer->target_weight_kg) ? (float)$offer->target_weight_kg : null;
+        $offer->pricing_method = $offer->pricing_method ?? 'item_total';
+        $offer->discount_value = isset($offer->discount_value) ? (int)$offer->discount_value : null;
         $offer->items = DB::table('combo_offer_items as ci')
             ->join('variants as v', 'v.id', '=', 'ci.variant_id')
             ->join('products as p', 'p.id', '=', 'v.product_id')
             ->where('ci.combo_offer_id', $id)
-            ->select('ci.variant_id', 'ci.quantity', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'p.name as product_name')
-            ->get()->values();
+            ->select('ci.variant_id', 'ci.quantity', 'v.product_id', 'v.name as variant_name', 'v.sku', 'v.price', 'v.weight_kg', 'p.name as product_name')
+            ->get()->map(function ($item) {
+                // The resolved server-side weight (explicit column or parsed
+                // from the variant name) so the admin form can show it.
+                $item->weight_kg = VariantWeight::resolveKg((object)['name' => $item->variant_name, 'weight_kg' => $item->weight_kg ?? null]);
+                return $item;
+            })->values();
         return (array)$offer;
     }
 
