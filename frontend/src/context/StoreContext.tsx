@@ -12,6 +12,21 @@ import { Product, ComboOffer } from "@/data/catalog";
 import {useCatalog} from "@/context/CatalogContext";
 import {api} from "@/lib/api";
 import { cartLineId, toOrderItemPayload } from "@/lib/combo-cart.mjs";
+import { flexibleComboState, formatKg, isFlexibleComboOffer } from "@/lib/flexible-combo.mjs";
+
+/** One component of a flexible weight-based combo line, as chosen by the
+ * customer in the combo builder. Kept on the cart line so the selection
+ * survives a page refresh and is sent to the server at checkout (which
+ * re-validates everything). */
+export interface ComboSelection {
+  variantId: number;
+  productId: number;
+  productName: string;
+  variantName: string;
+  quantity: number;
+  price: number;
+  weightKg: number;
+}
 
 export interface CartItem {
   productId: number;
@@ -26,6 +41,12 @@ export interface CartItem {
   weight?: string;
   quantity: number;
   comboOfferId?: number;
+  /** Flexible weight-based combo line: quantity is always 1 (one combo)
+   * and the components live in comboSelections. */
+  flexibleCombo?: boolean;
+  comboSelections?: ComboSelection[];
+  comboTotalWeightKg?: number;
+  comboTargetWeightKg?: number;
 }
 
 export interface CustomerOrder {
@@ -83,6 +104,7 @@ interface StoreContextValue {
   closeCart: () => void;
   addToCart: (product: Product, quantity?: number, openDrawer?: boolean) => void;
   addComboOfferToCart: (offer: ComboOffer, quantity?: number, openDrawer?: boolean) => void;
+  addFlexibleComboToCart: (offer: ComboOffer, selections: Record<number, number>, openDrawer?: boolean) => void;
   removeFromCart: (variantId: number) => void;
   updateQuantity: (variantId: number, quantity: number) => void;
   clearCart: () => void;
@@ -157,6 +179,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (item.comboOfferId) {
           const offer = comboOffers.find((entry) => entry.id === item.comboOfferId);
           if (!offer) return item;
+          if (item.flexibleCombo) {
+            // Refresh the line's pricing from the customer's saved
+            // selections and the current offer data. The selections
+            // themselves are never silently changed; if a chosen variant
+            // is no longer eligible the stored line is left untouched and
+            // the server will explain at checkout.
+            if (!isFlexibleComboOffer(offer)) return item;
+            const selections: Record<number, number> = {};
+            for (const selection of item.comboSelections ?? []) selections[selection.variantId] = selection.quantity;
+            const state = flexibleComboState(offer, selections);
+            const stillEligible = (item.comboSelections ?? []).every((selection) => state.lines.some((line) => line.variantId === selection.variantId));
+            if (!stillEligible || !state.canAdd) return item;
+            if (state.payable === item.price && state.subtotal === item.regularPrice && offer.name === item.name && offer.image === item.image && Boolean(offer.freeDelivery) === Boolean(item.freeDelivery)) return item;
+            changed = true;
+            return { ...item, price: state.payable, regularPrice: state.subtotal, name: offer.name, image: offer.image, freeDelivery: Boolean(offer.freeDelivery), comboTotalWeightKg: state.totalWeightKg, comboTargetWeightKg: state.target };
+          }
           const freeDelivery = Boolean(offer.freeDelivery) || offer.items.some((entry) => (entry.freeDeliveryMinQuantity ?? 0) > 0 && entry.quantity * item.quantity >= (entry.freeDeliveryMinQuantity ?? 0));
           if (offer.price === item.price && offer.regularPrice === item.regularPrice && offer.name === item.name && offer.image === item.image && freeDelivery === Boolean(item.freeDelivery)) return item;
           changed = true;
@@ -293,12 +331,58 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (openDrawer) setIsCartOpen(true);
   }, [showToast]);
 
+  const addFlexibleComboToCart = useCallback((offer: ComboOffer, selections: Record<number, number>, openDrawer = true) => {
+    const state = flexibleComboState(offer, selections);
+    if (!state.canAdd) { showToast(state.message, 'error'); return; }
+    const comboSelections: ComboSelection[] = state.lines.map((line) => ({
+      variantId: line.variantId,
+      productId: line.productId,
+      productName: line.productName,
+      variantName: line.variantName,
+      quantity: line.quantity,
+      price: line.price,
+      weightKg: line.weightKg ?? 0,
+    }));
+    const line: CartItem = {
+      productId: -offer.id,
+      comboOfferId: offer.id,
+      flexibleCombo: true,
+      comboSelections,
+      comboTotalWeightKg: state.totalWeightKg,
+      comboTargetWeightKg: state.target,
+      slug: offer.slug,
+      name: offer.name,
+      price: state.payable,
+      regularPrice: state.subtotal,
+      freeDelivery: Boolean(offer.freeDelivery),
+      image: offer.image,
+      weight: `${formatKg(state.totalWeightKg)} KG`,
+      quantity: 1,
+    };
+    setCart((prev) => {
+      const existing = prev.find((item) => item.comboOfferId === offer.id && item.flexibleCombo);
+      // Rebuilding the same offer replaces its previous selection, so the
+      // cart always holds one valid combo line per flexible offer.
+      if (existing) return prev.map((item) => (item.comboOfferId === offer.id && item.flexibleCombo) ? line : item);
+      return [...prev, line];
+    });
+    showToast('Combo added to cart.');
+    if (openDrawer) setIsCartOpen(true);
+  }, [showToast]);
+
   const removeFromCart = useCallback((id: number) => {
     setCart((prev) => prev.filter((item) => cartLineId(item) !== id));
   }, []);
 
   const updateQuantity = useCallback((id: number, quantity: number) => {
     const item = cart.find((entry) => cartLineId(entry) === id);
+    if (item?.flexibleCombo) {
+      // A flexible combo is only valid at exactly its target weight, so its
+      // quantity can never be edited in the cart — warn instead of letting
+      // the line drift into an invalid total.
+      showToast(`This combo is fixed at exactly ${formatKg(item.comboTargetWeightKg ?? 3)} KG. Remove it and build a new selection from the combo section to change it.`, "error");
+      return;
+    }
     const minimum = item?.slug === "satkhira-aam" ? 5 : 1;
     if (quantity > 0 && quantity < minimum) { showToast(`Minimum order quantity is ${minimum} kg.`, "error"); return; }
     if (quantity <= 0) {
@@ -415,6 +499,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       closeCart,
       addToCart,
       addComboOfferToCart,
+      addFlexibleComboToCart,
       removeFromCart,
       updateQuantity,
       clearCart,
@@ -441,6 +526,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       closeCart,
       addToCart,
       addComboOfferToCart,
+      addFlexibleComboToCart,
       removeFromCart,
       updateQuantity,
       clearCart,
