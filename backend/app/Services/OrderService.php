@@ -22,8 +22,101 @@ class OrderService {
             $qty = (int)$item['quantity'];
             abort_unless($qty > 0, 422, 'Quantity must be positive.');
 
+            if (isset($item['flexible_combo_offer_id'])) {
+                // Flexible weight-based combo: the customer picked the
+                // components, so EVERYTHING is re-derived and re-validated
+                // here from server-side data — eligibility, weights, prices
+                // and stock all come from the database, never the client.
+                // One cart line is exactly one combo (quantity must be 1).
+                abort_unless($qty === 1, 422, 'A flexible combo is ordered one combo per line. Please add the combo again for another set.');
+                $combo = DB::table('combo_offers')->where('id', $item['flexible_combo_offer_id'])->where('active', true)
+                    ->where('type', 'flexible_weight')->first();
+                abort_unless($combo, 422, 'Combo offer is no longer available. Please refresh your cart.');
+                $targetWeight = (float)($combo->target_weight_kg ?? 3);
+                $targetLabel = VariantWeight::formatKg($targetWeight);
+
+                $selections = $item['selections'] ?? null;
+                abort_unless(is_array($selections) && count($selections) >= 1 && count($selections) <= 20, 422, 'Please choose the products for your combo.');
+                $selectedQuantities = [];
+                foreach ($selections as $selection) {
+                    $variantId = (int)($selection['variant_id'] ?? 0);
+                    $selectionQty = (int)($selection['quantity'] ?? 0);
+                    abort_unless($variantId > 0 && $selectionQty >= 1 && $selectionQty <= 100, 422, 'Invalid combo selection quantity.');
+                    abort_unless(!isset($selectedQuantities[$variantId]), 422, 'Each combo product can only be selected once.');
+                    $selectedQuantities[$variantId] = $selectionQty;
+                }
+
+                $eligibleIds = DB::table('combo_offer_items')->where('combo_offer_id', $combo->id)->pluck('variant_id')
+                    ->map(fn($id) => (int)$id)->all();
+                foreach (array_keys($selectedQuantities) as $variantId) {
+                    abort_unless(in_array($variantId, $eligibleIds, true), 422, 'A selected product is not part of this combo offer.');
+                }
+
+                $hasOutOfStockColumn = \Illuminate\Support\Facades\Schema::hasColumn('products', 'out_of_stock');
+                $variants = DB::table('variants as v')
+                    ->join('products as p', 'p.id', '=', 'v.product_id')
+                    ->whereIn('v.id', array_keys($selectedQuantities))
+                    ->where('v.active', true)->where('p.active', true)->whereNull('p.deleted_at')
+                    ->select('v.*', 'p.name as product_name', 'p.slug as product_slug')
+                    ->when($hasOutOfStockColumn, fn($query) => $query->addSelect('p.out_of_stock as product_out_of_stock'))
+                    ->get()->keyBy('id');
+                abort_unless($variants->count() === count($selectedQuantities), 422, 'A selected product is no longer available.');
+
+                $totalWeight = 0.0;
+                $componentTotal = 0;
+                $componentItems = [];
+                foreach ($selectedQuantities as $variantId => $selectionQty) {
+                    $v = $variants[$variantId];
+                    abort_if(!empty($v->product_out_of_stock), 422, 'This product is out of stock.');
+                    $weightKg = VariantWeight::resolveKg($v);
+                    abort_unless($weightKg !== null, 422, 'A selected product has no known weight and cannot be used in this combo.');
+                    $totalWeight += $weightKg * $selectionQty;
+                    $componentTotal += (int)$v->price * $selectionQty;
+                    $componentItems[] = ['variant' => $v, 'quantity' => $selectionQty];
+                }
+                if (!VariantWeight::equals($totalWeight, $targetWeight)) {
+                    abort_if($totalWeight < $targetWeight, 422, "Please select exactly {$targetLabel} KG of jaggery to unlock free delivery.");
+                    abort_if($totalWeight > $targetWeight, 422, "The combo cannot exceed {$targetLabel} KG.");
+                }
+
+                // Pricing is recomputed from database prices; any price the
+                // client sent is ignored.
+                $payable = match ($combo->pricing_method ?? 'item_total') {
+                    'fixed_price' => (int)$combo->price,
+                    'discount_amount' => max(0, $componentTotal - (int)($combo->discount_value ?? 0)),
+                    'discount_percent' => $componentTotal - (int)round($componentTotal * min(100, max(0, (int)($combo->discount_value ?? 0))) / 100),
+                    default => $componentTotal,
+                };
+                abort_if($payable > $componentTotal, 422, 'Combo prices have changed. Please refresh your cart.');
+                $subtotal += $componentTotal;
+                $payableSubtotal += $payable;
+                $comboDiscount += $componentTotal - $payable;
+                foreach ($componentItems as $componentItem) {
+                    $items[] = [
+                        'variant' => $componentItem['variant'],
+                        'quantity' => $componentItem['quantity'],
+                        'combo_offer_id' => (int)$combo->id,
+                        'combo_offer_name' => $combo->name,
+                        'combo_offer_updated_at' => $combo->updated_at,
+                        // Deliberately NOT combo_free_delivery: that flag makes
+                        // the WHOLE order free under the fixed-combo rule. A
+                        // flexible combo only frees its own delivery (see the
+                        // delivery calculation below).
+                        'combo_free_delivery' => false,
+                        'flexible_combo' => true,
+                        'flexible_free_delivery' => (bool)$combo->free_delivery,
+                        'combo_total_weight_kg' => $totalWeight,
+                        'combo_target_weight_kg' => $targetWeight,
+                    ];
+                }
+                continue;
+            }
+
             if (isset($item['combo_offer_id'])) {
-                $combo = DB::table('combo_offers')->where('id', $item['combo_offer_id'])->where('active', true)->first();
+                // Only fixed bundles may be ordered through this field; a
+                // flexible weight-based offer sent here is rejected instead
+                // of being treated as a fixed bundle of its eligible items.
+                $combo = DB::table('combo_offers')->where('id', $item['combo_offer_id'])->where('active', true)->where('type', 'fixed')->first();
                 abort_unless($combo, 422, 'Combo offer is no longer available. Please refresh your cart.');
                 $components = DB::table('combo_offer_items as ci')
                     ->join('variants as v', 'v.id', '=', 'ci.variant_id')
@@ -102,6 +195,19 @@ class OrderService {
         });
 
         if ($hasFreeDeliveryPromotion || ($freeAbove !== null && $freeAbove > 0 && $payableSubtotal >= $freeAbove)) {
+            $deliveryCharge = 0;
+        }
+
+        // Flexible weight-based combo: a valid target-weight combo is never
+        // charged delivery itself. Delivery in this store is one flat
+        // per-order fee, so when the order contains ONLY flexible-combo
+        // items the fee is waived entirely. In a mixed order the existing
+        // flat fee above stands for the non-combo items and the combo adds
+        // nothing on top of it — no duplicate delivery charge for the combo,
+        // and the whole order is not made free just because a combo is in it.
+        $flexibleComboFreesDelivery = collect($items)->contains(fn($item) => !empty($item['flexible_combo']) && !empty($item['flexible_free_delivery']));
+        $hasNonFlexibleItem = collect($items)->contains(fn($item) => empty($item['flexible_combo']));
+        if ($flexibleComboFreesDelivery && !$hasNonFlexibleItem) {
             $deliveryCharge = 0;
         }
 
