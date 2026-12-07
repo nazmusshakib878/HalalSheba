@@ -1,5 +1,6 @@
 ﻿import {getCatalog} from '@/lib/catalog-server';
 import {ComboOfferShowcase} from '@/components/ComboOfferShowcase';
+import {FlexibleComboSection} from '@/components/FlexibleComboBuilder';
 import {FeaturedCategories} from '@/components/FeaturedCategories';
 import {TopSellingSection} from '@/components/TopSellingSection';
 import {BrandCarousel} from '@/components/BrandCarousel';
@@ -28,5 +29,5 @@ export default async function HomePage(){
    list.forEach(p=>seen.add(p.id));
    return {slug, list};
  }).filter(({list})=>list.length>0);
- return <div className="storefront"><ComboOfferShowcase/>{!hidden.includes('categories')&&<FeaturedCategories/>}{!hidden.includes('top-selling')&&<TopSellingSection products={products}/>}<OfferZoneSection products={products}/>{sections.map(({slug,list},i)=><ProductCarouselSection key={slug} title={titles[slug]||categories.find(c=>c.slug===slug)?.name||slug} viewAllHref={'/collections/'+slug} products={list} direction={i%2?'right':'left'}/>)}<RotiMakerSection/><BrandCarousel/><TestimonialsSection/></div>;
+ return <div className="storefront"><ComboOfferShowcase/><FlexibleComboSection/>{!hidden.includes('categories')&&<FeaturedCategories/>}{!hidden.includes('top-selling')&&<TopSellingSection products={products}/>}<OfferZoneSection products={products}/>{sections.map(({slug,list},i)=><ProductCarouselSection key={slug} title={titles[slug]||categories.find(c=>c.slug===slug)?.name||slug} viewAllHref={'/collections/'+slug} products={list} direction={i%2?'right':'left'}/>)}<RotiMakerSection/><BrandCarousel/><TestimonialsSection/></div>;
 }
