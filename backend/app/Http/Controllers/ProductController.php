@@ -45,6 +45,9 @@ class ProductController extends Controller {
             'variants.*.regular_price'=>'nullable|integer|min:0','variants.*.cost'=>'required|integer|min:0',
             'variants.*.low_stock_threshold'=>'required|integer|min:0','variants.*.image'=>'nullable|string|max:2048', 'variants.*.active'=>'boolean', 'variants.*.free_delivery'=>'sometimes|boolean',
             'variants.*.free_delivery_min_quantity'=>'sometimes|integer|min:0|max:1000',
+            // Optional explicit weight used by flexible weight-based combos;
+            // when omitted the weight is parsed from the variant name.
+            'variants.*.weight_kg'=>'nullable|numeric|min:0|max:1000',
         ]);
         return DB::transaction(function() use($d,$id) {
             $variants=$d['variants']; unset($d['variants']);
