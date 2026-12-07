@@ -546,6 +546,8 @@ export function OrderDetail({ id }: { id: string }) {
     );
 
   const { order: o, customer: c, items } = data;
+  const combos: Record<number, Row> = (data as Row).combos ?? {};
+  const flexibleCombos = Object.values(combos).filter((combo: Row) => combo.type === 'flexible_weight');
   const st = statusMap[o.status] || { label: o.status, bg: '#f1f5f9', color: '#475569' };
   const isPaid = o.payment_status === 'paid';
   const orderRef = String(o.reference).slice(0, 8).toUpperCase();
@@ -748,6 +750,26 @@ export function OrderDetail({ id }: { id: string }) {
             )}
           </div>
         </div>
+
+        {/* Flexible weight-based combo breakdown */}
+        {flexibleCombos.map((combo: Row) => (
+          <div key={combo.id} style={{ marginTop: 24, border: '1px solid #d9e8dd', background: '#f4faf5', borderRadius: 10, padding: '14px 16px' }}>
+            <div style={{ fontWeight: 700, color: '#075744', fontSize: 14 }}>Combo: {combo.name}</div>
+            <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13, color: '#334155', lineHeight: 1.7 }}>
+              {items.filter((item: Row) => Number(item.combo_offer_id) === Number(combo.id)).map((item: Row) => (
+                <li key={item.id}>{item.name} ({item.variant || 'Standard'}) × {item.quantity}</li>
+              ))}
+            </ul>
+            <div style={{ marginTop: 8, fontSize: 13, color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '6px 22px' }}>
+              <span>Total weight: <strong>{combo.total_weight_kg} KG</strong></span>
+              <span>Product subtotal: <strong>{money(Number(combo.subtotal))}</strong></span>
+              <span>Delivery charge: <strong>{Number(o.delivery_charge) === 0 ? 'Free' : money(Number(o.delivery_charge))}</strong></span>
+            </div>
+            {combo.free_delivery_reason && (
+              <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: '#15803d' }}>{combo.free_delivery_reason}</div>
+            )}
+          </div>
+        ))}
 
         {/* Product Items Table */}
         <div style={{ marginTop: 24 }}>
