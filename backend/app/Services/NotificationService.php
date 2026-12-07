@@ -18,6 +18,43 @@ class NotificationService {
         return [];
     }
 
+    /**
+     * Apply the order-email settings SMTP configuration as the runtime
+     * mailer, so framework notifications (e.g. password reset) go out
+     * through the same proven path as the order alerts instead of the
+     * default mailer. Returns true when an SMTP password is configured
+     * and the override was applied; returns false (leaving the default
+     * mailer untouched) when no SMTP password exists.
+     */
+    public static function applySettingsMailer(): bool {
+        $config = self::getNotificationConfig();
+
+        $adminEmail = !empty($config['admin_email']) ? trim($config['admin_email']) : 'halalsheba25@gmail.com';
+        $smtpUser = !empty($config['smtp_user']) ? trim($config['smtp_user']) : (!empty(env('MAIL_USERNAME')) ? env('MAIL_USERNAME') : $adminEmail);
+        $smtpPass = !empty($config['smtp_pass']) ? trim($config['smtp_pass']) : env('MAIL_PASSWORD');
+
+        if (empty($smtpPass)) {
+            return false;
+        }
+
+        config([
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.transport' => 'smtp',
+            'mail.mailers.smtp.host' => $config['smtp_host'] ?? env('MAIL_HOST', 'smtp.gmail.com'),
+            'mail.mailers.smtp.port' => (int)($config['smtp_port'] ?? env('MAIL_PORT', 587)),
+            'mail.mailers.smtp.encryption' => $config['smtp_encryption'] ?? env('MAIL_ENCRYPTION', 'tls'),
+            'mail.mailers.smtp.username' => $smtpUser,
+            'mail.mailers.smtp.password' => $smtpPass,
+            'mail.from.address' => $smtpUser,
+            'mail.from.name' => 'Halal Sheba',
+        ]);
+        try {
+            Mail::purge('smtp');
+        } catch (\Throwable $te) {}
+
+        return true;
+    }
+
     public static function sendNewOrderAlert(object $order, ?object $customer = null, array $items = []): array {
         $config = self::getNotificationConfig();
         $results = ['email' => false];
